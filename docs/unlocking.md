@@ -409,12 +409,21 @@ others, and [Back to stock](#back-to-stock-the-stock-target) the `stock` target.
   `/dev/ttyACM0`, and macOS names a port by its USB location. A port whose ID
   cannot be read yet, or that will not open yet, is looked at again on the
   next poll.
-- The probe reads those two from the USB list the device names come from, not
-  from a serial port: `ioreg` on macOS, `/sys/bus/usb/devices` on Linux and
-  `Get-PnpDevice -PresentOnly` on Windows. So it needs no pyserial, and on
-  Windows it sees a bootrom whose VCOM driver is missing, where a port listing
-  would show nothing at all. The read is kept for a second, and for 10 on
-  Windows, where it starts PowerShell.
+- The probe reads those two first from pyserial's port list and from libusb,
+  then from the USB list the device names come from: `ioreg` on macOS,
+  `/sys/bus/usb/devices` on Linux and `Get-PnpDevice -PresentOnly` on
+  Windows. The USB list sees a bootrom that has no serial driver and no
+  libusb. It is kept for a second, and for 10 on Windows, where it starts
+  PowerShell and takes about 1.1 s. A donut's bootrom stays on USB for about
+  4.6 s, whether the button is held for 1, 3 or 10 s, so a 10-second read
+  hides it. On a Windows 11 host on 2026-11-29, a probe that read only the
+  USB list missed 3 bootroms out of 3 with MediaTek's `cdc-acm.inf`
+  installed. With it removed, Windows' own serial driver still gave the
+  bootrom a port, and the probe caught a fourth bootrom only because its read
+  happened to come just after the bootrom appeared. It then named that
+  bootrom 5.6 s after it left. The port list and libusb each saw all 4
+  within 60 ms. The two fast reads are not kept, and a preloader on the port
+  list is believed before a bootrom the kept USB list still shows.
 - A preloader is not a failure. Every ordinary boot offers `0e8d:2000` for
   about 0.8 seconds before the bootloader takes over, so a run that polls
   through a reboot sees it in passing, and a 2-second poll misses it as often

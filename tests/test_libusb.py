@@ -336,6 +336,64 @@ def test_authorized_already_asks_sudo_without_a_prompt(
     assert asked == [["sudo", "-n", "-v"]]
 
 
+def test_bootrom_seen_asks_libusb_for_the_bootrom(
+    *, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    asked: list[dict[str, object]] = []
+    device = FakeDevice()
+
+    def find(**options: object) -> object:
+        asked.append(options)
+        return device
+
+    patch_usb(device=None, find=find, monkeypatch=monkeypatch)
+    assert libusb.bootrom_seen()
+    assert asked == [{"backend": None, "idProduct": 0x0003, "idVendor": 0x0E8D}]
+    assert device.disposed
+    assert libusb.bootrom_seen()
+
+
+def test_bootrom_seen_is_false_where_libusb_cannot_say(
+    *, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def no_backend(**_: object) -> object:
+        message = "no backend available"
+        raise FakeNoBackendError(message)
+
+    def failed(**_: object) -> object:
+        message = "[Errno None] Other error"
+        raise FakeUsbError(message)
+
+    def no_pyusb() -> object:
+        message = "pyusb is not installed"
+        raise libusb.NoPyusbError(message)
+
+    for find in (lambda **_: None, no_backend, failed):
+        patch_usb(device=None, find=find, monkeypatch=monkeypatch)
+        assert not libusb.bootrom_seen()
+    monkeypatch.setattr(name="pyusb", target=libusb, value=no_pyusb)
+    assert not libusb.bootrom_seen()
+
+
+@pytest.mark.parametrize(
+    "error",
+    [
+        libusb.NoLibusbError("no libusb-1.0.dll on the PATH loaded"),
+        libusb.NotPermittedError("UsbDk did not answer libusb"),
+    ],
+)
+def test_bootrom_seen_on_windows_is_false_where_usbdk_cannot_say(
+    *, error: Exception, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def refuse() -> object:
+        raise error
+
+    monkeypatch.setattr(name="USBDK", target=libusb, value=True)
+    monkeypatch.setattr(name="backend", target=libusb, value=refuse)
+    patch_usb(device=FakeDevice(), monkeypatch=monkeypatch)
+    assert not libusb.bootrom_seen()
+
+
 def test_chunked_never_yields_more_than_the_transfer_limit() -> None:
     chunks = list(libusb.chunked(data=bytes(0x9000), limit=0x40))
     assert len(chunks) == 3

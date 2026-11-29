@@ -20,7 +20,8 @@ from firebreak.host import (
     run,
     usb_serial,
 )
-from firebreak.mediatek.usbdl import MEDIATEK_VENDOR_ID, ProductId
+from firebreak.mediatek.libusb import bootrom_seen
+from firebreak.mediatek.usbdl import MEDIATEK_VENDOR_ID, ProductId, mediatek_ports
 from firebreak.report import labeled, whole
 from firebreak.states import State
 from firebreak.ui import SESSION, FatalError, asked_for, status, warn
@@ -174,6 +175,14 @@ def darwin_devices() -> list[UsbDevice]:
 
 
 def downloading() -> State | None:
+    try:
+        ports = set(mediatek_ports().values())
+    except OSError:
+        ports = set()
+    if ProductId.BOOTROM in ports or bootrom_seen():
+        return State.BOOTROM
+    if ProductId.PRELOADER in ports:
+        return State.PRELOADER
     found = {(usb.vendor_id, usb.product_id) for usb in usb_seen()}
     if (MEDIATEK_VENDOR_ID, ProductId.BOOTROM) in found:
         return State.BOOTROM

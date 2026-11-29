@@ -179,6 +179,20 @@ def backend() -> Any:  # ruff: ignore[any-type]
     return chosen
 
 
+def bootrom_seen() -> bool:
+    try:
+        core = pyusb()
+    except NoPyusbError:
+        return False
+    try:
+        device = found(core=core)
+    except (UsbdlError, core.core.USBError):
+        return False
+    with contextlib.suppress(core.core.USBError):
+        core.util.dispose_resources(device)
+    return True
+
+
 def chunked(*, data: bytes, limit: int) -> Iterator[bytes]:
     step = max(limit, TRANSFER_LIMIT // limit * limit)
     for index in range(0, len(data), step):

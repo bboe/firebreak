@@ -13,7 +13,7 @@ import pytest
 
 from firebreak import cache, fireos, host, identify, ui
 from firebreak.devices import BISCUIT, DEFAULTS, TARGETS
-from firebreak.mediatek import gcpu, usbdl
+from firebreak.mediatek import gcpu, libusb, usbdl
 
 if TYPE_CHECKING:
     import pathlib
@@ -35,7 +35,7 @@ ADB_KEY = (
 ADB_KEY_E = 3
 ADB_KEY_P = (1 << 1024) - 1
 ADB_KEY_Q = (1 << 1024) - 5
-DEFINED = {(usbdl, "mediatek_ports")}
+DEFINED = {(libusb, "bootrom_seen"), (usbdl, "mediatek_ports")}
 NEEDS_SH = pytest.mark.skipif(
     condition=sys.platform == "win32" or shutil.which("sh") is None,
     reason="the device's shell snippets need a POSIX sh and its tools",
@@ -152,6 +152,7 @@ def no_real_cache(*, monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path) ->
             continue
         for attribute, value in (
             ("CACHE", directory),
+            ("bootrom_seen", no_real_bootrom),
             ("mediatek_ports", no_real_ports),
             ("usb_devices", no_real_usb),
         ):
@@ -299,6 +300,10 @@ def home(*, monkeypatch: pytest.MonkeyPatch, value: str) -> None:
 
 def integer(*, value: int) -> bytes:
     return der(body=value.to_bytes(value.bit_length() // 8 + 1, "big"), tag=0x02)
+
+
+def no_real_bootrom() -> bool:
+    return False
 
 
 def no_real_ports() -> dict[str, int | None]:

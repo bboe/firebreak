@@ -333,6 +333,13 @@ def install_libusb(*, module: ModuleType) -> None:
             raise module.NotThereError(message)
         return state
 
+    def bootrom_seen() -> bool:
+        try:
+            held()
+        except module.NotThereError:
+            return False
+        return True
+
     def open_bootrom(*, timeout: float = module.READ_TIMEOUT) -> SimUsb:
         state = held()
         return SimUsb(control=state["control"], port=state["port"], timeout=timeout)
@@ -357,6 +364,7 @@ def install_libusb(*, module: ModuleType) -> None:
         return ""
 
     module.authorize = lambda: True
+    module.bootrom_seen = bootrom_seen
     module.open_bootrom = open_bootrom
     module.trigger = trigger
 

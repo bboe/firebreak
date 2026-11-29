@@ -108,6 +108,28 @@ def test_a_booted_dot_is_named_by_its_usb_product(
     )
 
 
+def test_a_bootrom_libusb_sees_is_seen_through_a_usb_read_that_predates_it(
+    *, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    seen = [False]
+    monkeypatch.setattr(name="bootrom_seen", target=identify, value=lambda: seen[0])
+    assert identify.downloading() is None
+    seen[0] = True
+    assert identify.downloading() is State.BOOTROM
+
+
+def test_a_bootrom_port_is_seen_through_a_usb_read_that_predates_it(
+    *, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ports: dict[str, int | None] = {}
+    monkeypatch.setattr(name="mediatek_ports", target=identify, value=lambda: ports)
+    assert identify.downloading() is None
+    ports["COM3"] = 0x0003
+    assert identify.downloading() is State.BOOTROM
+    ports["COM3"] = 0x2000
+    assert identify.downloading() is State.PRELOADER
+
+
 def test_a_cut_answer_from_a_recovery_names_no_device(
     *, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -336,6 +358,33 @@ def test_a_named_device_is_refused_on_another_device(
         "this is an Echo Dot (2nd Generation), by its USB product 'AEOBC', and"
         " stock is for the Echo (2nd Generation), so nothing was done."
     )
+
+
+def test_a_port_list_that_fails_leaves_the_usb_read_to_answer(
+    *, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def failed() -> dict[str, int | None]:
+        message = "SetupDiGetClassDevs failed"
+        raise OSError(message)
+
+    preloader = dataclasses.replace(AEOBC, product_id=0x2000)
+    monkeypatch.setattr(name="mediatek_ports", target=identify, value=failed)
+    monkeypatch.setattr(name="usb_devices", target=identify, value=lambda: [preloader])
+    monkeypatch.setattr(name="usb_read", target=identify.SESSION, value=None)
+    assert identify.downloading() is State.PRELOADER
+
+
+def test_a_preloader_port_outranks_a_bootrom_the_kept_usb_read_still_shows(
+    *, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    bootrom = dataclasses.replace(AEOBC, product_id=0x0003)
+    monkeypatch.setattr(name="usb_devices", target=identify, value=lambda: [bootrom])
+    monkeypatch.setattr(name="usb_read", target=identify.SESSION, value=None)
+    assert identify.downloading() is State.BOOTROM
+    monkeypatch.setattr(
+        name="mediatek_ports", target=identify, value=lambda: {"COM6": 0x2000}
+    )
+    assert identify.downloading() is State.PRELOADER
 
 
 @pytest.mark.parametrize(

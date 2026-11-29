@@ -715,11 +715,13 @@ The simulator accepts these, where a real Dot may not:
   block before this and now can.
 - The bootrom keeps the pseudo-terminal's other end open, so a tool can close
   and reopen the port.
-- `ports.py` also replaces `open_bootrom`, `trigger` and `authorize` in
-  `firebreak.mediatek.libusb`, and `ELEVATES` when `FIREBREAK_SIM_ELEVATES`
-  is set. `open_bootrom` hands back the bootrom's pseudo-terminal in an object
-  of `Usb`'s shape, with its control transfers sent as JSON lines on the
-  second pseudo-terminal. So a donut is named over the serial port and then
+- `ports.py` also replaces `bootrom_seen`, `open_bootrom`, `trigger` and
+  `authorize` in `firebreak.mediatek.libusb`, and `ELEVATES` when
+  `FIREBREAK_SIM_ELEVATES` is set. `bootrom_seen` is true while the Dot is in
+  its bootrom, so the probe's libusb read follows the simulated Dot and not
+  the host's USB. `open_bootrom` hands back the bootrom's pseudo-terminal in
+  an object of `Usb`'s shape, with its control transfers sent as JSON lines
+  on the second pseudo-terminal. So a donut is named over the serial port and then
   driven through that object on the same handshake, as on hardware. `trigger`
   sends its transfer the same way and answers an empty string, as the real
   one does through `sudo`, which swallows the transfer's error. It raises

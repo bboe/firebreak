@@ -12,6 +12,11 @@ This project adheres to [Semantic Versioning](https://semver.org).
 
 ### Fixed
 
+- On Windows, a run detects an Echo Dot (3rd Generation) plugged in with its
+  action button held. Its bootrom stays on USB for about 4.6 s, and the probe
+  read the USB list only every 10 s, so it missed the bootrom nearly every
+  time and waited. The probe now asks the serial port list and libusb first,
+  which see it at once.
 - On Linux, a run under `sg plugdev -c`, the command firebreak itself prints
   when a shell predates its user joining `plugdev`, no longer stops with that
   same message. `sg` makes `plugdev` the effective group, which the check now
