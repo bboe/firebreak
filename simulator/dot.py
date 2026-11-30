@@ -117,6 +117,8 @@ FASTBOOT_REBOOTS = {
 }
 FASTBOOT_SPARSE_UNITS = {"G": 1 << 30, "K": 1 << 10, "M": 1 << 20}
 HALT_SECONDS = 10
+HANDOFF = os.environ.get("FIREBREAK_SIM_HANDOFF") == "1"
+HANDOFF_SECONDS = 4.6
 HERE = pathlib.Path(__file__).resolve().parent
 IDME_BLOCKS = 64
 IDME_BOOT_COUNT = (
@@ -563,7 +565,13 @@ def decide(*, facts: dict, into: str, state: dict) -> dict:  # ruff: ignore[comp
     lk = lk_held(facts=facts, known=known)
     none = {"mode": "none", "why": ""}
     if into == "held":
-        return {"mode": "bootrom", "why": "the action button was held at power-on"}
+        return {
+            "handoff": time.time() + HANDOFF_SECONDS
+            if HANDOFF and facts["preloader"]
+            else None,
+            "mode": "bootrom",
+            "why": "the action button was held at power-on",
+        }
     if not facts["preloader"]:
         return {"mode": "bootrom", "why": "boot0 holds no preloader"}
     if lk is None:

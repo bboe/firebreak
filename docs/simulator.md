@@ -130,6 +130,9 @@ python3 simulator/trace.py --commands OUT.jsonl  # with the payload commands per
   The grid below runs it once firebreak asks, so those runs end by themselves
   and not at their timeout. `bootrom` refuses that state outright, which it
   does check.
+- `START=unplugged` leaves the stock Fire OS it was created with unplugged.
+  `run.sh` plugs it in when firebreak waits for an Echo, so the first thing
+  the run sees is what the plug starts. On a donut that is its bootrom.
 - `START=fireos5` makes the Dot in stock fastboot and runs `unlock fireos5`
   on it, into `OUT.fireos5.log`. Then `dot.py register` writes a MAP
   database and a `wpa_supplicant.conf` into `userdata`, as setup does, and
@@ -625,6 +628,13 @@ python3 simulator/trace.py --commands OUT.jsonl  # with the payload commands per
   with boot0's header cleared is the bootrom again, over and over, as one did
   on 2026-11-12. The handshake stops the watchdog. Both times run on the
   simulator's clock.
+- With `FIREBREAK_SIM_HANDOFF=1`, a donut held into its bootrom whose boot0
+  holds a preloader leaves the bootrom 4.6 s after the plug when no
+  handshake reaches it, as one did on 2026-11-29 whatever the hold. It is in
+  the `preloader` mode for 2.5 s and then boots. It is off by default: at the
+  default speed, 4.6 s of the clock is 0.23 s of real time, which work the
+  run does in its own process, such as checking an OTA, outlasts. The test
+  that turns it on runs at real time.
 
 ### The payload
 
@@ -646,10 +656,12 @@ python3 simulator/trace.py --commands OUT.jsonl  # with the payload commands per
 - The port is not modeled: the short, the watchdog and USB packet sizes do
   not exist here, and the preloader offers no `0e8d:2000` serial port.
 - `ports.py` also replaces `firebreak.identify.usb_devices`, so a run never
-  sees the host's own USB devices. It lists the simulated Dot as `AEOBC`
-  when it is booted, adb `unauthorized` too, as `Echo Dot (2nd Gen)` in TWRP
-  3.7.0 and as `Echo Dot 2nd Gen` in TWRP 3.2.3, as `0e8d:0003` with no
-  strings in its bootrom, as `0e8d:2000` `MediaTek` `MT65xx Preloader` in the
+  sees the host's own USB devices. `FIREBREAK_SIM_USB_CACHE` sets how many
+  seconds a run keeps that list, 10 for Windows'. It lists the simulated Dot
+  as `AEOBC` when it is booted, adb `unauthorized` too, as
+  `Echo Dot (2nd Gen)` in TWRP 3.7.0 and as `Echo Dot 2nd Gen` in TWRP
+  3.2.3, as `0e8d:0003` with no strings in its bootrom, as `0e8d:2000`
+  `MediaTek` `MT65xx Preloader` in the
   `preloader` mode, and lists nothing in any other mode. A donut is `AEODN`
   when it is booted, and `Echo Dot (3rd Gen)` in its TWRP. Neither its ids
   nor its TWRP's strings are read from one: firebreak names it by
@@ -666,7 +678,8 @@ python3 simulator/trace.py --commands OUT.jsonl  # with the payload commands per
 The simulator accepts these, where a real Dot may not:
 
 - a bootrom that answers for ever, where a Dot's own watchdog takes it after
-  about 40 seconds
+  about 40 seconds, and a held donut's hands off to its preloader after
+  about 4.6 s unless `FIREBREAK_SIM_HANDOFF=1`
 - a preloader that stays on USB, where a stuck Dot's shows for about a second
   every 30
 - a jump without the cache-disable command (`0xC8 0xB1`)

@@ -88,6 +88,7 @@ MAXIMUM_BLOCKS = 64
 MMIO_START = 0x10000000
 NANOSECONDS = 1_000_000_000
 PAYLOAD_ADDRESS = 0x201000
+PRELOADER_SECONDS = 2.5
 RANGE_CHECK = 0x102868
 RANGE_CHECK_OFF = bytes(12) + b"\x80" + bytes(3)
 READY = b"\xb1\xb2\xb3\xb4"
@@ -771,7 +772,8 @@ def main() -> int:
     state = claim(port=port)
     if state is None:
         return 1
-    delay, into = dot.BOOT_SECONDS, None
+    delay, into, mode = dot.BOOT_SECONDS, None, None
+    handoff = state.get("outcome", {}).get("handoff")
     try:
         spec = dot.DEVICES[state["device"]]
         bootrom = Bootrom(
@@ -782,20 +784,28 @@ def main() -> int:
         )
         if "kit" in spec:
             signal.signal(signal.SIGALRM, bite)
-            threading.Thread(daemon=True, target=watch).start()
+            threading.Thread(
+                daemon=True,
+                kwargs={"deadline": handoff or time.time() + WATCHDOG_SECONDS},
+                target=watch,
+            ).start()
         try:
             into = driven(bootrom=bootrom, container=state["container"])
         except Watchdog:
-            bootrom.recorder.say(tool="bootrom", words=["watchdog"])
-            delay, into = WATCHDOG_DARK_SECONDS, "system"
+            if handoff:
+                bootrom.recorder.say(tool="bootrom", words=["handoff"])
+                delay, into, mode = PRELOADER_SECONDS, "system", "preloader"
+            else:
+                bootrom.recorder.say(tool="bootrom", words=["watchdog"])
+                delay, into = WATCHDOG_DARK_SECONDS, "system"
         finally:
             bootrom.recorder.flush()
     finally:
-        release(delay=delay, into=into)
+        release(delay=delay, into=into, mode=mode)
     return 0
 
 
-def release(*, delay: float, into: str | None) -> None:
+def release(*, delay: float, into: str | None, mode: str | None) -> None:
     FED.set()
     signal.signal(signal.SIGTERM, signal.SIG_IGN)
     with dot.locked():
@@ -809,6 +819,8 @@ def release(*, delay: float, into: str | None) -> None:
         state.pop("port", None)
         if into is not None:
             dot.reboot(delay=delay, into=into, state=state)
+        if mode is not None:
+            state["mode"] = mode
         dot.save(state=state)
 
 
@@ -847,9 +859,8 @@ def stop(*_: object) -> None:
     raise SystemExit(1)
 
 
-def watch() -> None:
-    deadline = time.monotonic() + WATCHDOG_SECONDS
-    while time.monotonic() < deadline and not FED.is_set():
+def watch(*, deadline: float) -> None:
+    while time.time() < deadline and not FED.is_set():
         time.sleep(0.1)
     if not FED.is_set():
         signal.pthread_kill(threading.main_thread().ident, signal.SIGALRM)

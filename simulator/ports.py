@@ -63,6 +63,7 @@ SELECTORS = (
 )
 SETTLE_TIMEOUT = 60
 SPEED = float(os.environ.get("FIREBREAK_SIM_SPEED") or 1)
+USB_CACHE = float(os.environ.get("FIREBREAK_SIM_USB_CACHE") or 0)
 WORK = pathlib.Path(
     os.environ.get("FIREBREAK_SIM") or pathlib.Path.home() / ".cache" / "firebreak-sim"
 )
@@ -174,6 +175,8 @@ class Loader(importlib.abc.Loader):
             module.downloads_dir = downloads_dir
         elif module.__name__ == "firebreak.identify":
             module.usb_devices = usb_devices
+            if USB_CACHE:
+                module.USB_CACHE = USB_CACHE
         elif module.__name__ == "firebreak.mediatek.libusb":
             install_libusb(module=module)
         elif module.__name__ == "firebreak.mediatek.usbdl":

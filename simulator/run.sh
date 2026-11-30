@@ -1,5 +1,5 @@
 #!/bin/sh
-# Usage: [DEVICE=radar|donut] [START=no-light|twrp|stock-booted|fireos5] [STOCK=BUILD] simulator/run.sh OUT TARGET [FLAG...]
+# Usage: [DEVICE=radar|donut] [START=no-light|twrp|stock-booted|unplugged|fireos5] [STOCK=BUILD] simulator/run.sh OUT TARGET [FLAG...]
 # Create a fresh simulated Dot, or with DEVICE=radar an Echo (2nd
 # Generation) and with DEVICE=donut an Echo Dot (3rd Generation), whose
 # button is held into its bootrom when firebreak asks, in stock fastboot or,
@@ -7,6 +7,7 @@
 # unplugged with boot0 erased and plugged in when firebreak asks for the
 # short. START=twrp starts it unlocked with amonet v2, in that TWRP, and
 # START=stock-booted starts the stock Fire OS, which answers no adb.
+# START=unplugged leaves that stock Fire OS unplugged until firebreak waits.
 # START=fireos5 runs `unlock fireos5` first, into OUT.fireos5.log, then gives
 # that rooted Fire OS 5.5.5.4 a setup to keep and restarts it.
 # STOCK names the stock Fire OS 6 build the Dot holds, dot.py's default when
@@ -38,8 +39,10 @@ FIREBREAK_SIM_SPEED=${FIREBREAK_SIM_SPEED:-20}
 export FIREBREAK_SIM_SPEED
 created=$start
 [ "$start" = fireos5 ] && created=fastboot
+[ "$start" = unplugged ] && created=stock-booted
 python3 "$here/dot.py" create --device "$device" --runner $$ --start "$created" ${STOCK:+--stock "$STOCK"} >/dev/null || exit 1
 python=$work/venv/bin/python
+[ "$start" = unplugged ] && { "$python" "$here/dot.py" unplug >/dev/null || exit 1; }
 PATH="$here/bin:$PATH"
 export PATH
 [ "$(command -v adb)" = "$here/bin/adb" ] || { echo "adb is not the simulator's" >&2; exit 2; }
@@ -55,7 +58,7 @@ if [ "$start" = fireos5 ]; then
 fi
 set -- env PYTHONPATH="$here/.." "$python" -m firebreak "$target" --no-update-check "$@"
 : > "$out.log"
-if [ "$start" = no-light ] || [ "$device" = donut ]; then
+if [ "$start" = no-light ] || [ "$start" = unplugged ] || [ "$device" = donut ]; then
     (
         trap 'exit 0' TERM
         until grep -qE "test point and plug it in|start it in its bootrom|on USB. Connect it|Waiting for an Echo to appear" "$out.log"; do sleep 0.5; done

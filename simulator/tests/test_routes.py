@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import os
 import subprocess
 from typing import TYPE_CHECKING
@@ -31,6 +32,30 @@ def route(
     log = out.with_name(out.name + ".log")
     said = log.read_text(encoding="utf-8") if log.is_file() else ""
     return ran.returncode, said + ran.stderr
+
+
+@pytest.mark.donut
+def test_a_donut_unlock_catches_the_bootrom_through_windows_usb_cache(
+    *, monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path
+) -> None:
+    monkeypatch.setenv("FIREBREAK_SIM_HANDOFF", "1")
+    monkeypatch.setenv("FIREBREAK_SIM_SPEED", "1")
+    monkeypatch.setenv("FIREBREAK_SIM_USB_CACHE", "10")
+    status, said = route(
+        arguments=["unlock"], device="donut", out=tmp_path / "run", start="unplugged"
+    )
+    assert status == 0, verdict(said=said)
+    assert "is rooted: Fire OS 6" in said, verdict(said=said)
+    trace = [
+        json.loads(line)
+        for line in (tmp_path / "run.jsonl").read_text(encoding="utf-8").splitlines()
+    ]
+    held = [entry for entry in trace if entry.get("into") == "held"]
+    assert held, "the donut was never held into its bootrom"
+    assert all(entry["outcome"]["handoff"] for entry in held)
+    assert {"argv": ["handoff"], "tool": "bootrom"} not in [
+        {"argv": entry.get("argv"), "tool": entry.get("tool")} for entry in trace
+    ]
 
 
 @pytest.mark.radar
