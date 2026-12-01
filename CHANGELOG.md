@@ -2,6 +2,17 @@
 
 This project adheres to [Semantic Versioning](https://semver.org).
 
+## Unreleased
+
+### Fixed
+
+- An Echo Dot (3rd Generation) plugged in with its action button held after
+  `firebreak unlock` starts is caught in its bootrom on a slow host. The wait
+  for an Echo checked for a bootrom only every 2 s and after a slow probe, so
+  on Windows the bootrom could leave first, and the donut went on to
+  fastboot. Between probes, the wait now asks the serial port list and libusb
+  for a bootrom every 0.25 s.
+
 ## 1.6.1 - 2026-11-29
 
 ### Changed

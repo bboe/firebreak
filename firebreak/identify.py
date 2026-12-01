@@ -31,6 +31,7 @@ if TYPE_CHECKING:
 
     from firebreak.plugin import Device, Target
 
+BOOTROM_POLL = 0.25
 DRIVER_CHECK = 10
 DRIVER_MISSES = 2
 DRIVER_MISSING = (
@@ -98,6 +99,14 @@ class UsbDevice:
             f" {self.manufacturer or '<none>'!r} {self.product or '<none>'!r}"
             f" serial {serial}"
         )
+
+
+def bootrom_appeared() -> bool:
+    for _ in range(round(POLL / BOOTROM_POLL)):
+        time.sleep(BOOTROM_POLL)
+        if port_state() == State.BOOTROM:
+            return True
+    return False
 
 
 def check_target(*, target: Target) -> None:
@@ -175,14 +184,9 @@ def darwin_devices() -> list[UsbDevice]:
 
 
 def downloading() -> State | None:
-    try:
-        ports = set(mediatek_ports().values())
-    except OSError:
-        ports = set()
-    if ProductId.BOOTROM in ports or bootrom_seen():
-        return State.BOOTROM
-    if ProductId.PRELOADER in ports:
-        return State.PRELOADER
+    fast = port_state()
+    if fast is not None:
+        return fast
     found = {(usb.vendor_id, usb.product_id) for usb in usb_seen()}
     if (MEDIATEK_VENDOR_ID, ProductId.BOOTROM) in found:
         return State.BOOTROM
@@ -301,11 +305,24 @@ def named_device() -> Identity:
                 waiting = False
             warn(text=NO_FASTBOOT_DRIVER)
         polls += 1
-        time.sleep(POLL)
+        if bootrom_appeared():
+            break
         identity = identify()
     if waiting:
         print()
     return identity
+
+
+def port_state() -> State | None:
+    try:
+        ports = set(mediatek_ports().values())
+    except OSError:
+        ports = set()
+    if ProductId.BOOTROM in ports or bootrom_seen():
+        return State.BOOTROM
+    if ProductId.PRELOADER in ports:
+        return State.PRELOADER
+    return None
 
 
 def recovery_device() -> str | None:

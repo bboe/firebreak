@@ -635,6 +635,12 @@ python3 simulator/trace.py --commands OUT.jsonl  # with the payload commands per
   default speed, 4.6 s of the clock is 0.23 s of real time, which work the
   run does in its own process, such as checking an OTA, outlasts. The test
   that turns it on runs at real time.
+- `FIREBREAK_SIM_DEVICES_SECONDS` makes each `fastboot devices` take that long
+  in real time, whatever `FIREBREAK_SIM_SPEED` is, so it races the bootrom
+  window only at speed 1. A full probe is then as slow as one on a slow
+  Windows host. The bootrom-window test sets 2 s: before the wait for an Echo
+  read the port list every 0.25 s, a held donut's bootrom left before that
+  wait saw it.
 
 ### The payload
 

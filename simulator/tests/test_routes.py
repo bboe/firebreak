@@ -38,6 +38,7 @@ def route(
 def test_a_donut_unlock_catches_the_bootrom_through_windows_usb_cache(
     *, monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path
 ) -> None:
+    monkeypatch.setenv("FIREBREAK_SIM_DEVICES_SECONDS", "2")
     monkeypatch.setenv("FIREBREAK_SIM_HANDOFF", "1")
     monkeypatch.setenv("FIREBREAK_SIM_SPEED", "1")
     monkeypatch.setenv("FIREBREAK_SIM_USB_CACHE", "10")

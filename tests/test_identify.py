@@ -60,6 +60,9 @@ KEYBOARD = identify.UsbDevice(
 )
 
 
+ROUND = round(identify.POLL / identify.BOOTROM_POLL)
+
+
 def answered(*, monkeypatch: pytest.MonkeyPatch, stdout: str) -> list[list[str]]:
     asked: list[list[str]] = []
 
@@ -106,6 +109,30 @@ def test_a_booted_dot_is_named_by_its_usb_product(
     assert identify.identify() == identify.Identity(
         device=BISCUIT, how="USB product 'AEOBC'"
     )
+
+
+def test_a_bootrom_ends_the_wait_for_a_device_name_at_its_next_quarter_second(
+    *, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    connected(monkeypatch=monkeypatch)
+    monkeypatch.setattr(name="short", target=identify.SESSION, value=False)
+    slept: list[float] = []
+    identified: list[identify.Identity] = []
+    read = identify.identify
+    monkeypatch.setattr(
+        name="port_state",
+        target=identify,
+        value=lambda: State.BOOTROM if len(slept) == ROUND + 3 else None,
+    )
+    monkeypatch.setattr(
+        name="identify",
+        target=identify,
+        value=lambda: identified.append(read()) or identified[-1],
+    )
+    monkeypatch.setattr(name="sleep", target=identify.time, value=slept.append)
+    assert identify.named_device().device is None
+    assert slept == [identify.BOOTROM_POLL] * (ROUND + 3)
+    assert len(identified) == 2
 
 
 def test_a_bootrom_libusb_sees_is_seen_through_a_usb_read_that_predates_it(
@@ -222,7 +249,7 @@ def test_a_long_wait_for_a_device_name_says_so_once(
 
     def sleep(seconds: float) -> None:
         slept.append(seconds)
-        if len(slept) == identify.NAME_POLLS + 2:
+        if len(slept) == (identify.NAME_POLLS + 2) * ROUND:
             connected(fastboot="RADAR", monkeypatch=monkeypatch)
 
     monkeypatch.setattr(name="sleep", target=identify.time, value=sleep)
@@ -316,12 +343,12 @@ def test_a_name_two_devices_share_waits_for_the_echo_to_name_its_device(
 
     def sleep(seconds: float) -> None:
         slept.append(seconds)
-        if len(slept) == 2:
+        if len(slept) == 2 * ROUND:
             connected(fastboot="RADAR", monkeypatch=monkeypatch)
 
     monkeypatch.setattr(name="sleep", target=identify.time, value=sleep)
     assert identify.choose_target(device=None, name="stock") == radar["stock"]
-    assert slept == [identify.POLL, identify.POLL]
+    assert slept == [identify.BOOTROM_POLL] * 2 * ROUND
     assert "waiting for the Echo" not in capsys.readouterr().out
 
 

@@ -87,6 +87,7 @@ for path in sys.argv[1:]:
     print(build_description(data=pathlib.Path(path).read_bytes()))
 """
 DETACH_SHELL = "mkdir -p /sim/run && cat > /sim/run/loops && /sim/bin/sim-boot detach"
+DEVICES_SECONDS = float(os.environ.get("FIREBREAK_SIM_DEVICES_SECONDS") or 0)
 DONUT_TABLE = (
     ("kb", 2048, 2048),
     ("dkb", 4096, 2048),
@@ -902,6 +903,7 @@ def fastboot(*, arguments: list[str]) -> int:  # ruff: ignore[complex-structure,
         entry["md5"] = md5(data=pathlib.Path(rest[1]).read_bytes())
     record(entry=entry)
     if verb == "devices":
+        time.sleep(DEVICES_SECONDS)
         if state["mode"] == "fastboot":
             print(f"{state['serial']}\tfastboot")
         return 0
