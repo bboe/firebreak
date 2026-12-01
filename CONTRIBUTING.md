@@ -21,6 +21,16 @@ Each request for an Echo carries an `unlock:` label that gives its status:
 | `unlock: in progress` | The unlock is being brought into firebreak. |
 | `unlock: supported` | firebreak unlocks this Echo. |
 
+## Credit
+
+A change that fixes what someone reported, tested or proposed names them at
+the end of its CHANGELOG entry, linked to their GitHub account when it is
+known. The name is the one they give, else the one on that GitHub profile,
+else the login. A word in all capitals keeps only its first capital. Any other
+mix of cases stays as written. The same change adds them to
+[CONTRIBUTORS.md](CONTRIBUTORS.md), or adds the new work to their line there.
+Someone known only outside GitHub, as on Discord, is asked which name to use.
+
 ## Changing the code
 
 Read the section of `docs/unlocking.md` for a step before you change that
