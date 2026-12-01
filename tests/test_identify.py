@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import base64
 import dataclasses
 import plistlib
 import re
@@ -816,6 +817,10 @@ def test_windows_reads_the_bus_reported_name(
         dataclasses.replace(AEORD, manufacturer=""),
     ]
     assert asked[0][:4] == ["powershell", "-NoLogo", "-NoProfile", "-NonInteractive"]
+    query = base64.b64decode(asked[0][-1]).decode(encoding="utf-16-le")
+    assert "-InstanceId 'USB\\VID_0BB4&PID_0C01\\*'," in query
+    assert "'USB\\VID_0E8D&PID_*'" in query
+    assert "PATTERNS" not in query
 
 
 def test_with_android_serial_only_that_device_counts(

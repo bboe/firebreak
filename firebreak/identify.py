@@ -52,15 +52,24 @@ SYSFS_USB = pathlib.Path("/sys/bus/usb/devices")
 TWRP_ID = (0x18D1, 0xD001)
 USB_CACHE = 10 if sys.platform == "win32" else 1
 USB_TIMEOUT = 30
+WINDOWS_PATTERNS = ", ".join(
+    sorted(
+        {f"'USB\\VID_{vendor:04X}&PID_*'" for vendor in ECHO_VENDORS}
+        | {
+            f"'USB\\VID_{vendor:04X}&PID_{product:04X}\\*'"
+            for vendor, product in ECHO_IDS
+        }
+    )
+)
 WINDOWS_QUERY = r"""$ProgressPreference = "SilentlyContinue"
 $key = "DEVPKEY_Device_BusReportedDeviceDesc"
-Get-PnpDevice -PresentOnly -ErrorAction SilentlyContinue |
+Get-PnpDevice -PresentOnly -InstanceId PATTERNS -ErrorAction SilentlyContinue |
   Where-Object { $_.InstanceId -match "^USB\\VID_[0-9A-F]{4}&PID_[0-9A-F]{4}\\" } |
   ForEach-Object {
     $id = $_.InstanceId
     $bus = Get-PnpDeviceProperty -InstanceId $id -KeyName $key -ErrorAction Ignore
     "{0}`t{1}" -f $id, $bus.Data
-  }"""
+  }""".replace("PATTERNS", WINDOWS_PATTERNS)
 
 
 @dataclasses.dataclass

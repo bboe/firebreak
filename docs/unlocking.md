@@ -411,33 +411,43 @@ others, and [Back to stock](#back-to-stock-the-stock-target) the `stock` target.
   next poll.
 - The probe reads those two first from pyserial's port list and from libusb,
   then from the USB list the device names come from: `ioreg` on macOS,
-  `/sys/bus/usb/devices` on Linux and `Get-PnpDevice -PresentOnly` on
-  Windows. The USB list sees a bootrom that has no serial driver and no
-  libusb. It is kept for a second, and for 10 on Windows, where it starts
-  PowerShell and takes about 1.1 s. A donut's bootrom stays on USB for about
-  4.6 s, whether the button is held for 1, 3 or 10 s, so a 10-second read
-  hides it. On a Windows 11 host on 2026-11-29, a probe that read only the
-  USB list missed 3 bootroms out of 3 with MediaTek's `cdc-acm.inf`
-  installed. With it removed, Windows' own serial driver still gave the
-  bootrom a port, and the probe caught a fourth bootrom only because its read
-  happened to come just after the bootrom appeared. It then named that
-  bootrom 5.6 s after it left. The port list and libusb each saw all 4
+  `/sys/bus/usb/devices` on Linux and `Get-PnpDevice -PresentOnly` on Windows,
+  asked for Echo IDs alone. The USB list sees a bootrom that has no serial
+  driver and no libusb. It is kept for a second, and for 10 on Windows, where
+  it starts PowerShell and takes about 0.4 s on nether. A donut's bootrom
+  stays on USB for about 4.6 s, whether the button is held for 1, 3 or 10 s,
+  so a 10-second read hides it. On a Windows 11 host on 2026-11-29, a probe
+  that read only the USB list missed 3 bootroms out of 3 with MediaTek's
+  `cdc-acm.inf` installed. With it removed, Windows' own serial driver still
+  gave the bootrom a port, and the probe caught a fourth bootrom only because
+  its read happened to come just after the bootrom appeared. It then named
+  that bootrom 5.6 s after it left. The port list and libusb each saw all 4
   within 60 ms. The two fast reads are not kept, and a preloader on the port
   list is believed before a bootrom the kept USB list still shows.
 - A run that starts before the Echo is plugged in waits for it to say which
   device it is, and a bootrom says nothing until a handshake reaches it. That
   wait reads the port list and libusb every 0.25 s, and runs the full probe,
-  with `fastboot devices` and the USB list, every 2 s. The quick reads leave out
-  the USB list, whose PowerShell read on Windows would stall them for 1.1 s; a
-  bootrom only that list sees is still found by the full probe. Nothing checks
-  during a full probe, so a probe's own length is still blind. The wait once
-  slept 2 s and ran the full probe before each bootrom check, so on a slow
-  Windows host the bootrom could be seen 4 s after it appeared. The handshake
-  that names it came after one more full probe, and a donut's bootrom had left
-  by then. Its button was still held, so it went on to fastboot. A user reported
-  this on 1.6.1 in 2026-11 with 7 donuts in a row; plugging the donut in before
-  starting firebreak got past it. A held donut that a handshake reaches stays in
-  its bootrom, so only the time to that first handshake counts.
+  with `fastboot devices` and the USB list, every 2 s. The quick reads leave
+  out the USB list, whose PowerShell read on Windows can stall them for
+  seconds; a bootrom only that list sees is still found by the full probe.
+  Nothing checks during a full probe, so a probe's own length is still blind.
+  The wait once slept 2 s and ran the full probe before each bootrom check, so
+  on a slow Windows host the bootrom could be seen 4 s after it appeared. The
+  handshake that names it came after one more full probe, and a donut's
+  bootrom had left by then. Its button was still held, so it went on to
+  fastboot. A user reported this on 1.6.1 in 2026-11 with 7 donuts in a row;
+  plugging the donut in before starting firebreak got past it. A held donut
+  that a handshake reaches stays in its bootrom, so only the time to that
+  first handshake counts.
+- The Windows USB list asks `Get-PnpDevice` for the Echo IDs alone: vendor
+  `0e8d` or `1949`, and `0bb4:0c01`, `18d1:4ee2` and `18d1:d001`. It once
+  listed every present device and asked PowerShell for each USB device's
+  product string, one call each, about 0.1 s apiece on nether. On the same
+  user's host in 2026-12 that read took 13 to 14 s, and a full probe holds one
+  or two of them. Each time, the donut was plugged in during one, and its
+  bootrom came and left unseen. On nether the narrower read takes about 0.4 s
+  with no Echo attached, against about 1.1 s before. Every caller wanted only
+  Echo IDs anyway.
 - A preloader is not a failure. Every ordinary boot offers `0e8d:2000` for
   about 0.8 seconds before the bootloader takes over, so a run that polls
   through a reboot sees it in passing, and a 2-second poll misses it as often

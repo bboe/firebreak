@@ -11,7 +11,11 @@ This project adheres to [Semantic Versioning](https://semver.org).
   for an Echo checked for a bootrom only every 2 s and after a slow probe, so
   on Windows the bootrom could leave first, and the donut went on to
   fastboot. Between probes, the wait now asks the serial port list and libusb
-  for a bootrom every 0.25 s.
+  for a bootrom every 0.25 s. Reported and tested by bedbug1226.
+- On Windows, reading the USB list asks only for Echo IDs. It read every
+  USB device, one PowerShell call each, which took 13 s on one user's PC,
+  long enough for a held donut's bootrom to come and go unseen. Reported
+  and tested by bedbug1226.
 
 ## 1.6.1 - 2026-11-29
 
