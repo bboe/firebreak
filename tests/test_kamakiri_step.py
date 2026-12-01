@@ -12,7 +12,7 @@ from firebreak.devices import DONUT
 from firebreak.devices.donut import KAMAKIRI_V1_0_0
 from firebreak.host import NO_ACCESS
 from firebreak.mediatek.libusb import NoAccessError, NoLibusbError, NotThereError
-from firebreak.mediatek.usbdl import HandshakeTimeoutError
+from firebreak.mediatek.usbdl import HandshakeTimeoutError, ShortReadError
 from firebreak.ui import FatalError
 
 HARDWARE = 0x8167
@@ -41,13 +41,16 @@ class FakeBootrom:
 
 
 class FakePayload:
-    def __init__(self, *, idme: bytes = IDME) -> None:
+    def __init__(self, *, failure: Exception | None = None, idme: bytes = IDME) -> None:
         self.areas: list[int] = []
+        self.failure = failure
         self.idme = idme
         self.port = FakePort()
 
     def read_blocks(self, *, count: int, index: int) -> bytes:
         assert index == 0
+        if self.failure is not None:
+            raise self.failure
         return self.idme.ljust(count * 512, b"\0")[: count * 512]
 
     def switch_partition(self, *, partition: int) -> None:
@@ -198,6 +201,22 @@ def test_an_exploit_that_fails_says_the_echo_was_not_written(
         kamakiri_step.exploited(client=client, source=tmp_path)
     assert client.did == ["watchdog"]
     assert client.port.closed
+
+
+def test_an_idme_read_cut_short_is_reported_as_unread() -> None:
+    live = FakePayload(failure=ShortReadError("read 512 of 32768", received=bytes(512)))
+    with pytest.raises(expected_exception=FatalError, match="IDME could not be read"):
+        kamakiri_step.check_device_type(live=live, unlock=KAMAKIRI_V1_0_0)
+    assert live.port.closed
+
+
+def test_an_idme_read_that_returns_nothing_names_a_crumpet() -> None:
+    live = FakePayload(failure=ShortReadError("read 0 of 32768 bytes", received=b""))
+    with pytest.raises(expected_exception=FatalError, match="C78MP8") as raised:
+        kamakiri_step.check_device_type(live=live, unlock=KAMAKIRI_V1_0_0)
+    assert "does not unlock it yet" in raised.value.message
+    assert "read 0 of 32768 bytes" in raised.value.message
+    assert live.port.closed
 
 
 def test_another_chip_is_refused_before_anything_is_written(

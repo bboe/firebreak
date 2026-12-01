@@ -16,6 +16,12 @@ This project adheres to [Semantic Versioning](https://semver.org).
   USB device, one PowerShell call each, which took 13 s on one user's PC,
   long enough for a held donut's bootrom to come and go unseen. Reported
   and tested by bedbug1226.
+- An Echo Dot (3rd Generation) Refresh, model C78MP8 (crumpet), now stops with
+  a message that says firebreak does not unlock it yet. Its bootrom answers as
+  a donut's does, so the run went on and stopped with an unexplained IDME read
+  error. Nothing is written in either case. Reported by Astronaut Jones;
+  [FixupElectronik](https://github.com/FixupElectronik)'s readings of a
+  crumpet in echo-dot-assist issue 135 showed why.
 
 ## 1.6.1 - 2026-11-29
 

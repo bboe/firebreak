@@ -31,6 +31,7 @@ from firebreak.mediatek.usbdl import (
     Bootrom,
     HandshakeTimeoutError,
     ProtocolMismatchError,
+    ShortReadError,
     UsbdlError,
 )
 from firebreak.ui import (
@@ -108,6 +109,15 @@ def check_device_type(*, live: Client, unlock: Unlock) -> None:
         live.switch_partition(partition=EmmcArea.USER)
     except (OSError, UsbdlError) as error:
         close(client=live)
+        if isinstance(error, ShortReadError) and not error.received:
+            raise FatalError(
+                message=f"the {title()} returned nothing from its flash: {error}."
+                " This is most likely an Echo Dot (3rd Generation) Refresh,"
+                " model C78MP8 (crumpet). Its bootrom answers as a donut's does,"
+                " but it keeps its firmware on NAND rather than eMMC, and"
+                f" firebreak does not unlock it yet. {unwritten()} Unplug it. If"
+                " its label says D9N29T, it is a donut. " + again()
+            ) from error
         raise FatalError(
             message=f"the {title()}'s IDME could not be read: {error}."
             f" {unwritten()} Unplug the {title()}. " + again()

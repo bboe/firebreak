@@ -3389,6 +3389,23 @@ afterwards. That cache was a biscuit's, without the archive, which is the case
 that cost 74 MB on Linux. A later unlock on the same host named the donut the
 same way and went on through the bootrom.
 
+**A crumpet reports the same code, so only its flash tells it apart.** The
+Echo Dot (3rd Generation) Refresh, model C78MP8 and codename crumpet, is sold
+under the same name as donut. A user's report in echo-dot-assist issue 135
+read its bootrom: hardware code `0x8167`, sub code `0x8a00`, hardware version
+`0xcb00` and target config `0xe5`, each the value read here from a donut. So
+firebreak names a crumpet a donut and starts kamakiri on it. The kit's exploit
+runs there too. What fails is the first read: a crumpet keeps its firmware on
+512 MB of SLC NAND and has no eMMC, and the kit's payload speaks only eMMC.
+The same report read 0 of 512 bytes with the kit's own stage 2, and a
+firebreak run on 2026-12-01 read 0 of 32768 at the IDME check, which comes
+before any write. A donut has never returned an empty read there, so an empty
+one names the crumpet, says firebreak does not unlock it, and points at the
+label, where a donut says D9N29T. A read cut short after some bytes keeps the
+old message, because that is a link fault rather than a missing eMMC. A donut
+whose payload stalls before its first byte would read the same way, which is
+why the message says most likely and asks for the label.
+
 **The one handshake is the whole design, and the first attempt got it wrong.**
 A bootrom answers one handshake per power-on, measured over both transports:
 afterwards `0xa0` draws no `0x5f` until the Echo is replugged, which is what
