@@ -204,6 +204,13 @@ This project adheres to [Semantic Versioning](https://semver.org).
   donut table's `pl_build_desc` column holds those timestamps now, and its rows
   split where one covered several preloaders.
 
+### Fixed
+
+- The README's macOS line installs uv as a Homebrew formula. Homebrew has no
+  uv cask, so the line failed before it installed anything. Reported by
+  [Wil Bowes](https://github.com/wilbowes), and by
+  [Peter Petrov](https://github.com/dilirity) in #187.
+
 ## 1.4.5 - 2026-11-20
 
 ### Changed
@@ -933,6 +940,13 @@ This project adheres to [Semantic Versioning](https://semver.org).
 
 - `unlock` on an Echo (2nd Generation) stopped with a download error rather
   than unlocking it.
+- A stock Dot whose LK is older than Fire OS 5.5.0.3 is unlocked. It reports
+  no `lk_build_desc`, so the unlock could not choose a fastbrick image and
+  stopped before it wrote anything. It now reads `pl_build_desc` too, and
+  takes the default image when neither answers. A Dot that reports
+  `pl_build_desc` without `lk_build_desc` is not that old, and the unlock
+  stops there without writing. Contributed by
+  [Bakey Zhang](https://github.com/yes999zc) in #79.
 
 ## 0.7.0 - 2026-10-21
 
@@ -944,9 +958,17 @@ This project adheres to [Semantic Versioning](https://semver.org).
   bootloader's own code. The run builds a payload from that build's `lk.img`,
   turns off the lock check, and erases `boot0` to reach the bootrom. Before,
   every flash returned at once and the run stopped with `the unlock did not
-  start`. 8338 is the first such build.
+  start`. 8338 is the first such build. Reported by
+  [gordon333](https://github.com/gordon333) in #73.
 - `stock [BUILD] --fastboot` leaves the Dot in fastboot at the end, so the next
   run needs no button held.
+
+### Fixed
+
+- The README says that Windows needs a driver for stock fastboot, and how to
+  install it. Without it, the ring stayed solid blue at the fastboot gesture
+  and the run waited with no hint. Reported by
+  [mbaryol](https://github.com/mbaryol) in #72.
 
 ## 0.6.1 - 2026-10-14
 
@@ -972,7 +994,8 @@ This project adheres to [Semantic Versioning](https://semver.org).
 ### Fixed
 
 - A run with no cache directory stopped with `FileNotFoundError` before it
-  found the Dot. It now creates the directory.
+  found the Dot. It now creates the directory. Reported by
+  [Bluecube](https://github.com/PurpFrame) in #61.
 
 ## 0.5.0 - 2026-10-14
 
