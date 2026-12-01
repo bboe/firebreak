@@ -52,7 +52,10 @@ CLEAR_BOOT0 = (
     " | tr -d '\\0' | wc -c)\""
 )
 DISK = "/dev/block/mmcblk0"
-FLUSH = "sync && echo 3 > /proc/sys/vm/drop_caches && echo flushed"
+FLUSH = (
+    f"sync && {{ blockdev --flushbufs {DISK} 2>/dev/null; true; }}"
+    " && echo 3 > /proc/sys/vm/drop_caches && echo flushed"
+)
 FLUSHED = "flushed"
 GUNZIP_FAILED = "gunzip-failed"
 HASH_RATE = 5 << 20

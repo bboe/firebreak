@@ -128,6 +128,9 @@ def test_a_fastboot_request_keeps_the_rest_of_the_sector(*, adb: FakeAdb) -> Non
     assert [words[-1] for words in adb.asked if words[1] == "push"] == [
         f"{twrp.DISK}p1"
     ]
+    [flush] = adb.commands(holding="flushed")
+    assert f"blockdev --flushbufs {twrp.DISK}" in flush
+    assert flush.endswith("echo flushed")
 
 
 def test_a_fastboot_request_without_a_misc_partition_stops_it(*, adb: FakeAdb) -> None:

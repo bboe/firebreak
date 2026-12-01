@@ -22,6 +22,10 @@ This project adheres to [Semantic Versioning](https://semver.org).
   error. Nothing is written in either case. Reported by Astronaut Jones;
   [FixupElectronik](https://github.com/FixupElectronik)'s readings of a
   crumpet in echo-dot-assist issue 135 showed why.
+- A write's read-back drops the whole disk's cache with `blockdev --flushbufs`
+  before it reads. `drop_caches` alone could leave pages the run had read
+  before the write, so a write that landed whole could stop with "did not
+  verify".
 
 ## 1.6.1 - 2026-11-29
 

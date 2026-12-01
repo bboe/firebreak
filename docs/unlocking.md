@@ -2441,6 +2441,19 @@ locked fastboot gets the fastbrick, and in any TWRP the restore runs.
   because a different build differs within a kibibyte or two. Only a partition
   that looks right pays for the full comparison, 13 s against the 80 s a write
   would take.
+- The flush before the read-back runs `blockdev --flushbufs` on
+  `/dev/block/mmcblk0` as well as `drop_caches`. The write goes through the
+  partition's node and the read-back through the whole disk's, which keeps a
+  page cache of its own, and the head compare has just read the first mebibyte
+  through it. In the simulator, on 2026-12-01, `drop_caches` left some of
+  those pages in place: 6 of about 42 `biscuit-routes` jobs stopped with "did
+  not verify" on `system_a`, `system_b`, `lk_b` or `tee1`. In the two that
+  were traced, the partition's node read the right md5, and so did the whole
+  disk once `blockdev --flushbufs` had dropped its cache. On a Dot's TWRP,
+  2026-12-01, `blockdev --flushbufs /dev/block/mmcblk0` exited 0, and a
+  restore wrote and read back `system_a`, `cache` and `userdata` through it.
+  Radar's and donut's TWRPs are unread. Where TWRP has no `blockdev`, the
+  flush goes on without it, as before.
 - A restore that follows amonet v2.0.1's chain skips more than one of those.
   Measured on a Dot, 2026-10-26, restoring 8149 from the chain the bootrom had
   just written: both table writes skipped, because that chain leaves the table
