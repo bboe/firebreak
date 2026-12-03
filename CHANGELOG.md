@@ -15,6 +15,10 @@ This project adheres to [Semantic Versioning](https://semver.org).
 
 ### Fixed
 
+- An Echo Dot (3rd Generation) unlock says when to let go of the action
+  button: `The bootrom answered. The action button can be let go now.` The
+  button gesture said to hold until the run said the bootrom answered, and
+  no line said so. A `starting kamakiri's payload` step follows it.
 - `unlock` upgrades a Fire OS 6 build older than the target to the target, as
   it does a listed one, even when firebreak does not list that build. A
   donut on 6.5.4.1 stopped and asked for `--factory-reset`, which erases its

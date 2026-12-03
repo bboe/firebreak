@@ -149,6 +149,13 @@ def test_a_step_runs_the_plan_then_waits_for_fastboot(
     live = FakeBootrom()
     patched(bootroms=[FakeBootrom()], monkeypatch=monkeypatch)
     monkeypatch.setattr(
+        name="say",
+        target=kamakiri_step,
+        value=lambda *, text: order.append(
+            "let go" if text.startswith("The bootrom answered.") else text
+        ),
+    )
+    monkeypatch.setattr(
         name="exploited",
         target=kamakiri_step,
         value=lambda **_: order.append("exploit") or live,
@@ -174,7 +181,7 @@ def test_a_step_runs_the_plan_then_waits_for_fastboot(
         name="await_fastboot", target=kamakiri_step, value=lambda: order.append("wait")
     )
     assert kamakiri_step.kamakiri_step(source=tmp_path, unlock=KAMAKIRI_V1_0_0) is True
-    assert order == ["exploit", "device type", "execute", "wait"]
+    assert order == ["let go", "exploit", "device type", "execute", "wait"]
     assert not live.port.closed
 
 

@@ -3660,7 +3660,9 @@ Three things in the plan are this project's choice rather than the kit's:
   bootrom without shorting. The plan does not, because a donut reaches its
   bootrom by holding its action button, and boot0 read back its `EMMC_BOOT`
   header untouched after the whole run. The hold has to start before the cable
-  does, and last until the run says the bootrom answered: on 2026-11-03 the
+  does, and last until the run says the bootrom answered and to let go. The
+  run says so as soon as the bootrom answers, because the step's ✅ alone left
+  a user holding on, unsure. On 2026-11-03 the
   same gesture on a donut carrying kaeru reached the bootrom some tries and
   fastboot others, so the preloader takes the button when the bootrom has
   already passed it on. Letting go early boots the Fire OS. No short was

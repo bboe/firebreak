@@ -200,14 +200,17 @@ def kamakiri_step(*, source: pathlib.Path, unlock: Unlock) -> bool:
     authorized()
     PROGRESS.begin(estimate=40, label="waiting for the bootrom")
     client = waited(device_code=unlock.device.hardware_code)
+    PROGRESS.end()
+    say(text="The bootrom answered. The action button can be let go now.")
     authorized(explained=True)
+    PROGRESS.begin(estimate=5, label="starting kamakiri's payload")
     live = exploited(client=client, source=source)
     check_device_type(live=live, unlock=unlock)
     actions = bootrom.check(
         actions=bootloader_plan(amonet=source, live=live, unlock=unlock)
     )
     if PROGRESS.steps:
-        PROGRESS.steps += bootrom.counted(actions=actions)
+        PROGRESS.steps += 1 + bootrom.counted(actions=actions)
     bootrom.execute(actions=actions, payload=live)
     await_fastboot()
     return True

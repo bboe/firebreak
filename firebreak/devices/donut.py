@@ -178,8 +178,8 @@ FASTBOOT_MODE = (
     "Unplug the USB cable and plug it back in, then press and hold the action"
     " button, the circle on top, a second or two later, until the ring turns"
     " green. A hold from the moment the cable goes in reaches this Echo's"
-    " bootrom instead: a run that says the bootrom answered means this one needs"
-    " starting again, with the hold later."
+    " bootrom instead, and fastboot never comes: then start this again, with"
+    " the hold later."
 )
 DONUT = Device(
     device_type_id="A32DOYMUN6DTXA",
