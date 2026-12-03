@@ -633,7 +633,7 @@ def installed_build(*, slot: str) -> str:
     if not name.startswith("Fire OS 6"):
         return ""
     build = build_number(name=name)
-    if build not in BUILDS[ARGUMENTS.target.device]:
+    if build not in BUILDS[ARGUMENTS.target.device] and not outdated(build=build):
         raise FatalError(
             message=f"slot {slot} holds {name}, a Fire OS 6 build firebreak does not"
             " know, so it does not patch it; its Fire OS and data are as they were."

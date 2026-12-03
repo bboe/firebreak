@@ -1091,20 +1091,29 @@ def test_fire_os_6_goes_into_both_slots_then_boot_root(
     assert adb.asked[-1] == ["adb", "reboot"]
 
 
+@pytest.mark.parametrize(
+    ("listed", "name"),
+    [
+        (True, "Fire OS 6574.1 (NS65741/8146)"),
+        (False, "Fire OS 6.5.4.1 (NS6541/2966)"),
+    ],
+)
 @pytest.mark.usefixtures("fireos6")
 def test_fire_os_6_installs_the_default_over_an_older_build_and_keeps_data(
     *,
     adb: FakeAdb,
+    listed: bool,
     monkeypatch: pytest.MonkeyPatch,
+    name: str,
     pushed: list[tuple[pathlib.Path, str]],
 ) -> None:
     monkeypatch.setattr(name="factory_reset", target=fireos.ARGUMENTS, value=False)
+    builds = fireos.BUILDS[fireos.ARGUMENTS.target.device]
+    assert (fireos.build_number(name=name) in builds) is listed
     adb.answers["bcbtool get_active"] = [
         f"0\n{slot}\nslot-ok" for slot in ("a", "a", "b", "b", "a")
     ]
-    adb.answers["build-ok"] = [
-        "mount-ok\nro.build.version.name=Fire OS 6574.1 (NS65741/8146)\nbuild-ok"
-    ]
+    adb.answers["build-ok"] = [f"mount-ok\nro.build.version.name={name}\nbuild-ok"]
     fireos.stage_install_fireos6()
     assert [remote for _, remote in pushed][0::2] == [
         "/sdcard/update.zip",

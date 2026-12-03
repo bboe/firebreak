@@ -1771,10 +1771,17 @@ unlock's, not the stock bytes.
   slot's `system` read-only and reads `ro.build.version.name`. The target's
   build, or a newer one, gets `boot-root.zip` over what is there. The zip
   finds its targets in any build: the adbd site by a byte pattern, the
-  SELinux policy through `magiskpolicy`. A build with no OTA in firebreak's
-  list stops the run with nothing written. The fastbrick takes only the LKs
-  the listed builds ship, so the kernel boots under the amonet LK it was
-  built beside.
+  SELinux policy through `magiskpolicy`. A build no older than the target's
+  with no OTA in firebreak's list stops the run with nothing written. The
+  fastbrick takes only the LKs the listed builds ship, so the kernel boots
+  under the amonet LK it was built beside. An older build that is not listed
+  is upgraded as below, because the target's OTA replaces its kernel. Three
+  donuts on builds that are not listed stopped there before this was so:
+  6.5.4.1 (2966), 6.5.5.8 (4521) and 6.5.7.3 (7577). Measured on the 2966
+  donut, 2026-12-02: the next run gave it 8349 over its data in 6 steps,
+  5 min 33 s, and the rooted 8349 still held the Wi-Fi network saved in
+  its `wpa_supplicant.conf`. It had never been registered, so its `map.db`
+  was empty before and after.
 - An older build gets the target's OTA in both slots, over userdata, then
   `boot-root.zip`. Amazon's own update installs over userdata, and its server
   offered donut 8349 straight to 1895, 6176 and 8344, so a jump of many

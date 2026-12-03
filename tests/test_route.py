@@ -684,8 +684,20 @@ def test_a_rooted_dot_given_factory_reset_reinstalls_from_twrp(
     ) in out
 
 
+@pytest.mark.parametrize(
+    ("build", "version"),
+    [
+        ("8149", "Fire OS 6574.1 (NS65741/8149)"),
+        ("2966", "Fire OS 6.5.4.1 (NS6541/2966)"),
+    ],
+)
 def test_a_rooted_dot_on_an_older_build_installs_the_default_from_twrp(
-    *, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch, run: Run
+    *,
+    build: str,
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+    run: Run,
+    version: str,
 ) -> None:
     run.target(name="fireos6")
     ran: list[str] = []
@@ -703,7 +715,7 @@ def test_a_rooted_dot_on_an_older_build_installs_the_default_from_twrp(
         ),
     }
     monkeypatch.setattr(name="stages", target=route, value=lambda: table)
-    run.said["getprop ro.build.version.name"] = "Fire OS 6574.1 (NS65741/8149)"
+    run.said["getprop ro.build.version.name"] = version
     run.states = [
         route.State.UNLOCKED_BOOTED,
         route.State.UNLOCKED_BOOTED,
@@ -715,11 +727,11 @@ def test_a_rooted_dot_on_an_older_build_installs_the_default_from_twrp(
     assert ran == ["reboot", "install"]
     assert run.prefetched[0] == [route.BOOT_ROOT]
     assert (
-        "runs rooted Fire OS 6 8149. Rebooting it into TWRP to install 8349 over it"
-        in out
+        f"runs rooted Fire OS 6 {build}. Rebooting it into TWRP to install 8349 over"
+        " it" in out
     )
     assert "on an unlocked bootloader" not in out
-    assert "rooted: Fire OS 6574.1 (NS65741/8149), with root adb" in out
+    assert f"rooted: {version}, with root adb" in out
 
 
 @pytest.mark.parametrize(

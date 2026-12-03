@@ -660,11 +660,7 @@ def root() -> None:  # ruff: ignore[complex-structure, too-many-branches, too-ma
         if current == State.UNLOCKED_BOOTED == target.goal and not resetting:
             version = adb_shell(command="getprop ro.build.version.name")
             build = build_number(name=version)
-            if (
-                not installed
-                and build in BUILDS[target.device]
-                and outdated(build=build)
-            ):
+            if not installed and outdated(build=build):
                 say(
                     text=f"This {title()} runs rooted Fire OS 6 {build}. Rebooting it"
                     f" into TWRP to install {target.installs.build} over it, keeping"

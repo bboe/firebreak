@@ -2,6 +2,15 @@
 
 This project adheres to [Semantic Versioning](https://semver.org).
 
+## Unreleased
+
+### Fixed
+
+- `unlock` upgrades a Fire OS 6 build older than the target to the target, as
+  it does a listed one, even when firebreak does not list that build. A
+  donut on 6.5.4.1 stopped and asked for `--factory-reset`, which erases its
+  setup. Reported by Astronaut Jones and IanC.
+
 ## 1.6.2 - 2026-12-01
 
 ### Fixed
