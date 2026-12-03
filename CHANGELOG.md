@@ -12,6 +12,9 @@ This project adheres to [Semantic Versioning](https://semver.org).
   donut and unlocked from, so each ships verified. 2582 and 2966 start with
   adb off, so their restores end after the reboot, as 1895's does. The
   default stays 8349.
+- `stock` writes Fire OS 6575.1 build 8888, the newest, to the Echo (2nd
+  Generation). It was restored to a radar and unlocked from, so it ships
+  verified. The default stays 8349.
 
 ### Fixed
 

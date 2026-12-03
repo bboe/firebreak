@@ -2144,8 +2144,8 @@ locked fastboot gets the fastbrick, and in any TWRP the restore runs.
   on hardware, and `--force` answers for it. Verified: every biscuit, radar
   and donut build. 42 of biscuit's were verified on 2026-11-06 and its 8888 on
   2026-11-26, 14 of radar's on
-  2026-11-07 and 25 of donut's on 2026-11-07 and 11-08, and its 8888, 2582
-  and 2966 on 2026-12-02, each in one run of
+  2026-11-07 and its 8888 on 2026-12-02, and 25 of donut's on 2026-11-07 and
+  11-08, and its 8888, 2582 and 2966 on 2026-12-02, each in one run of
   `stock BUILD` then `unlock`, which
   [measurements.md](measurements.md#whole-run-timings) records. For a Fire OS
   5 build that unlock installed 8149, then the default, so the run shows the
@@ -2161,7 +2161,7 @@ locked fastboot gets the fastbrick, and in any TWRP the restore runs.
   until 2.0, with a warning.
 - Each device has its own builds. biscuit's and radar's OTAs share build
   numbers but not firmware, so the run picks the build only after it knows
-  the device. radar has 21, and 8349, Fire OS 6.5.7.5, is what both of its
+  the device. radar has 22, and 8349, Fire OS 6.5.7.5, is what both of its
   targets install when no build is named.
 - Before it writes anything, the restore checks that the OTA's
   `ro.product.device`, without `_puffin`, names the device. A wrong entry in

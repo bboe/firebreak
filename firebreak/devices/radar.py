@@ -115,6 +115,11 @@ BUILDS = {
         sha256="af1269ebb5e892afc673a99d9dc322e254d5499454f29a9608ab1839a63c0736",
         verified=True,
     ),
+    "8888": cdn_ota(
+        path="2026/11/25/d4b287aa-f4ba-4d14-a8c4-0facd44000f9/update-kindle-radar_puffin-NS65751_user_8888_0013759592580.bin",
+        sha256="d376127c0b35a0d63803d4ee0af6141ee283beb44b466d11a5348fab0d2fb246",
+        verified=True,
+    ),
 }
 DEFAULT_BUILD = "8349"
 
