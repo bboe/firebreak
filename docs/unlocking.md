@@ -1776,8 +1776,8 @@ unlock's, not the stock bytes.
   fastbrick takes only the LKs the listed builds ship, so the kernel boots
   under the amonet LK it was built beside. An older build that is not listed
   is upgraded as below, because the target's OTA replaces its kernel. Three
-  donuts on builds that are not listed stopped there before this was so:
-  6.5.4.1 (2966), 6.5.5.8 (4521) and 6.5.7.3 (7577). Measured on the 2966
+  donuts on builds that were not listed then stopped there before this was
+  so: 6.5.4.1 (2966), 6.5.5.8 (4521) and 6.5.7.3 (7577). Measured on the 2966
   donut, 2026-12-02: the next run gave it 8349 over its data in 6 steps,
   5 min 33 s, and the rooted 8349 still held the Wi-Fi network saved in
   its `wpa_supplicant.conf`. It had never been registered, so its `map.db`
@@ -2144,7 +2144,8 @@ locked fastboot gets the fastbrick, and in any TWRP the restore runs.
   on hardware, and `--force` answers for it. Verified: every biscuit, radar
   and donut build. 42 of biscuit's were verified on 2026-11-06 and its 8888 on
   2026-11-26, 14 of radar's on
-  2026-11-07 and 25 of donut's on 2026-11-07 and 11-08, each in one run of
+  2026-11-07 and 25 of donut's on 2026-11-07 and 11-08, and its 8888, 2582
+  and 2966 on 2026-12-02, each in one run of
   `stock BUILD` then `unlock`, which
   [measurements.md](measurements.md#whole-run-timings) records. For a Fire OS
   5 build that unlock installed 8149, then the default, so the run shows the
@@ -2209,8 +2210,8 @@ locked fastboot gets the fastbrick, and in any TWRP the restore runs.
   again.
 - Stock Fire OS 5 shows nothing on USB once it starts, so a Fire OS 5 restore
   ends after the reboot.
-- donut's 1895 starts with adb off: its ramdisk sets
-  `persist.sys.usb.config=none`, where every later donut build sets `adb`.
+- donut's 1895, 2582 and 2966 start with adb off: their ramdisks set
+  `persist.sys.usb.config=none`, where every build from 4655 sets `adb`.
   On 2026-11-07 a restored 1895 came up on USB as `0e8d:2008`, with MTP and HID
   interfaces and no adb, and the restore waited 15 minutes for an adb that
   never came. So a build in `adb_off_builds` ends after the reboot too.
@@ -2218,7 +2219,14 @@ locked fastboot gets the fastbrick, and in any TWRP the restore runs.
   2026-11-08, stock 8344 came up as `unauthorized` on its first boot, and
   after one power cycle showed nothing on USB. TWRP then read `none` in
   `/data/property/persist.sys.usb.config`, which overrides the ramdisk's
-  `adb` on every later boot. What writes it is not known. So an Echo
+  `adb` on every later boot. The ramdisk's `init.fosflags.sh` writes it:
+  unless IDME's `fos_flags` turn adb on, it strips `adb` from that property
+  whenever `/system/etc/adb_cd.sh` answers `closed`, which that script does
+  for any build whose `ro.build.tags` holds `release-keys`, so for every
+  retail build. Read on a donut's 8349 and in 2582's and 8888's ramdisks,
+  2026-12-02. The same script suspends adb's key check where `fos_flags` or
+  a `/data/system/FACTORYMODE` file say to, so the ramdisk's `adb` serves a
+  factory's first boot after a flash. So an Echo
   power-cycled during its first boot never shows the restore it finished,
   as 8142 did on 2026-11-08. A restore that sees nothing on USB for 5
   minutes after the reboot into Fire OS ends there: its writes all verified
@@ -3099,18 +3107,23 @@ for: 12 steps, and the same two skips.
 
 Those two skips are not a used Echo's leftovers, which is what the first run
 suggested. The kit's `tee` and `lk` images are this donut's own stock bytes,
-so a stock Echo already holds what those steps write, and a restored one
-holds them again. What the steps are for is an Echo carrying some other
-firmware, and on a stock or a once-unlocked donut they are both read-backs
-that match. `write kaeru` and `write the TEE payload` are the writes that
-change anything, two and seven seconds.
+so a stock Echo on a build that ships them already holds what those steps
+write, and a restored one holds them again. What the steps are for is an Echo
+carrying some other firmware, and on a once-unlocked donut, or a stock one
+on 6176 or later, they are both read-backs that match. On a donut restored to
+2582 or 2966, 2026-12-02, both wrote: 15 s and 3 s. `write kaeru` and
+`write the TEE payload` are the writes that change anything, two and seven
+seconds.
 
 The last step sometimes needs a hand, and it is not predictable. Two of the
 three runs showed nothing on USB after boot-root, and the run asked for a
 power cycle and carried on by itself when adb returned; the third came back by
 itself in 24 s. The run that waited took 323 s against the 60 s estimate,
-which is why it ran 7m 06s where a set-up Echo ran 3m 02s. So the prompt earns
-its place and the wait is not a fault, but nothing yet says which runs need it.
+which is why it ran 7m 06s where a set-up Echo ran 3m 02s. On 2026-12-02 an
+unlock rooting 8888 in place needed the replug, 237 s, and two that
+installed 8349, from 2582 and from 2966, came back by themselves in 24 s.
+So the prompt earns its place and the wait is not a fault, but nothing yet
+says which runs need it.
 
 **The first Linux run, on 2026-11-04, took the route's second half and not
 its first.** The hold landed in kaeru's fastboot rather than the bootrom, so

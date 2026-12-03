@@ -551,7 +551,7 @@ def test_the_builds_list_gives_each_device_a_block_newest_first() -> None:
         "Echo (2nd Generation), 8349 when left out:",
     ]
     donut = blocks[1].split("\n")[1:]
-    assert donut[0] == "  8349          Fire OS 6.5.7.5"
+    assert donut[0] == "  8888          Fire OS 6575.1"
     assert donut[-1] == "  1895          Fire OS 6.5.2.9"
 
 

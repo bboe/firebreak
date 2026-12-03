@@ -4,6 +4,15 @@ This project adheres to [Semantic Versioning](https://semver.org).
 
 ## Unreleased
 
+### Added
+
+- `stock` writes three more builds to the Echo Dot (3rd Generation): Fire OS
+  6575.1 build 8888, the newest, and Fire OS 6.5.3.7 build 2582 and 6.5.4.1
+  build 2966, the builds one donut shipped with. Each was restored to a
+  donut and unlocked from, so each ships verified. 2582 and 2966 start with
+  adb off, so their restores end after the reboot, as 1895's does. The
+  default stays 8349.
+
 ### Fixed
 
 - `unlock` upgrades a Fire OS 6 build older than the target to the target, as

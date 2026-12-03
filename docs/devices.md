@@ -42,8 +42,9 @@ carry `<unknown>` in that column. The codename is `ro.product.device` without
 built from a second device tree, `device/amazon/biscuit_puffin`, where their
 Fire OS 5 OTAs say `biscuit`. Crown shipped on Fire OS 6 and has no suffix.
 Donut shipped on Fire OS 6 too, and its OTAs gain the suffix part way through:
-1895 says `donut` and every later build says `donut_puffin`. So the suffix does
-not mark a move from Fire OS 5, and what it does mark is unread. No OTA says.
+1895, 2582 and 2966 say `donut`, and every build from 4655 says
+`donut_puffin`. So the suffix does not mark a move from Fire OS 5, and what it
+does mark is unread. No OTA says.
 
 ## Index
 
@@ -483,7 +484,9 @@ The Echo Dot (3rd Generation) of 2018, model `AEODN`. Read on 2026-11-06, and on
 2026-11-26 for 8888, from all 27 OTAs ftvdb lists: Fire OS 6 1895, 4655, 4769,
 4774, 4936, 5531, 6009, 6071, 6077, 6086, 6176, 6193, 6199, 6208, 6220, 6425,
 6554, 6562, 6813, 8138, 8142, 8146, 8149, 8338, 8344, 8349 and 8888. ftvdb has
-no other donut OTA, and none is Fire OS 5. Its build numbers are its own, as
+no other donut OTA, and none is Fire OS 5. 2582 (Fire OS 6.5.3.7) and 2966
+(6.5.4.1) were read on 2026-12-02, from URLs a donut's userdata still held,
+which Amazon's CDN still serves. That makes 29. Its build numbers are its own, as
 crown's are, and they do not follow release order: 6813 is Fire OS 6.5.6.6,
 where 6425 is 6.5.7.2.
 
@@ -500,6 +503,8 @@ The Echo Dot (3rd Generation) Refresh of 2019 is a different device, model
 | Fire OS 6 4936 | `6f7225e-20230407_013816` | `20230726_074325` | [4](#tee-images-3) | 0x0001, 0x0001, 0x0001 |
 | Fire OS 6 4769 and 4774 | `6f7225e-20230407_013816` | `20230607_222935` | [4](#tee-images-3) | 0x0001, 0x0001, 0x0001 |
 | Fire OS 6 4655 | `0db8914-20221005_072344` | `20220323_070214` | [4](#tee-images-3) | 0x0001, 0x0001, 0x0001 |
+| Fire OS 6 2966 | `8f1409d-20200425_065131` | `20191028_221405` | [1](#tee-images-3) | 0x0001, 0x0001, 0x0001 |
+| Fire OS 6 2582 | `97660f3-20200211_195324` | `20191028_221405` | [1](#tee-images-3) | 0x0001, 0x0001, 0x0001 |
 | Fire OS 6 1895 | `0d18cf4-20181206_233555` | `20181206_233555` | [1](#tee-images-3) | 0x0001, 0x0001, 0x0001 |
 
 - The table has no fastbrick column. kamakiri-donut v1.0.0 ships no fastbrick
@@ -509,14 +514,16 @@ The Echo Dot (3rd Generation) Refresh of 2019 is a different device, model
   `Build Time` string alone, as crumpet's is. A donut in fastboot reports the
   commit as well, and
   [measurements.md](measurements.md#a-stock-echo-dot-3rd-generation-in-fastboot)
-  says where the two readings meet. Five preloaders ship across the 27: 1895's,
-  of 147456 bytes, and four of 151552 bytes. 4655 has one, 4769 and 4774 share
+  says where the two readings meet. Six preloaders ship across the 29: 1895's,
+  and one that 2582 and 2966 share, each of 147456 bytes, and four of 151552
+  bytes. 4655 has one, 4769 and 4774 share
   one, 4936 has one, and 5531 and the twenty-one builds after it ship the same
   one byte for byte. 1895's preloader and its LK carry one timestamp between
   them. Where biscuit's and radar's preloaders of one row differ only in
   boot0's GPT, donut's five are five builds, so the rows above split where one
   row held several of them.
-- Three LKs ship: 1895's, 4655's, and one in every build from 4769. Each is
+- Five LKs ship: 1895's, 2582's, 2966's, 4655's, and one in every build
+  from 4769. Each is
   read as biscuit's are, in [Anti-rollback](#anti-rollback).
 - Every version is 1. The PL version is 1 as crown's is, where biscuit's and
   radar's are 5, and the TEE version 0x0001 is the lowest here, which crumpet,
@@ -545,7 +552,7 @@ has the sha256 of the 6 partitions each OTA writes, for every build above,
 read as biscuit's are.
 
 - donut's payload names `tee1` and `tee2` as two partitions and writes the
-  same TEE image to both, in all 27 builds. biscuit, radar, crown, sonar,
+  same TEE image to both, in all 29 builds. biscuit, radar, crown, sonar,
   checkers, cronos and rook each name one `tee` and have 5 rows a build, so
   donut has 6. The other sixteen devices here name two, galileo, hypnos and
   baklava name one as well, and bishop, knight, electra, macaroon, madeleine
