@@ -21,6 +21,7 @@ from typing import TYPE_CHECKING
 from firebreak import __version__
 from firebreak.backup import backup
 from firebreak.cache import make_cache
+from firebreak.device_type import device_type
 from firebreak.devices import (
     BUILDS,
     DEFAULT_BUILDS,
@@ -105,6 +106,7 @@ mtkclient, by bkerler, agrees with two of firebreak's bootrom addresses.
 ftvdb keeps an archive of Fire OS builds.
   https://ftvdb.com/"""
 DEVICES = {device.name: device for device in TARGETS}
+DEVICE_TYPE = "device-type"
 FACTORY_RESETS = {
     name
     for targets in TARGETS.values()
@@ -135,6 +137,8 @@ def build_parser() -> argparse.ArgumentParser:
         " which is what leaves an Echo startable from its bootrom alone. An"
         " Echo that shows no light cannot be reached this way: `firebreak"
         " short` is for that one.",
+        DEVICE_TYPE: "read the device_type_id that the unlock checks, from an"
+        " Echo Dot (2nd Generation) in its locked fastboot. It writes nothing.",
         FASTBOOT: "start the Echo's fastboot, whichever bootloader it holds. It"
         " reboots an Echo that answers adb, and asks for the button gesture"
         " where it cannot. It writes nothing.",
@@ -189,6 +193,7 @@ def build_parser() -> argparse.ArgumentParser:
         BACKUP: navigating,
         BOOTROM: navigating,
         BUILDS_COMMAND: [],
+        DEVICE_TYPE: ["--no-update-check", "--verbose"],
         FASTBOOT: ["--no-update-check", "--verbose"],
         REBOOT: ["--no-update-check", "--verbose"],
         REPORT: ["--no-update-check", "--verbose"],
@@ -391,6 +396,7 @@ def cli() -> None:
             backup, directory=options.directory, force=options.force
         ),
         BOOTROM: functools.partial(bootrom_entry, force=options.force),
+        DEVICE_TYPE: device_type,
         FASTBOOT: fastboot_entry,
         REBOOT: reboot_entry,
         REPORT: report,
@@ -577,6 +583,7 @@ def parsed() -> argparse.Namespace:
         BACKUP: {"force"},
         BOOTROM: {"force"},
         BUILDS_COMMAND: set(),
+        DEVICE_TYPE: set(),
         FASTBOOT: set(),
         REPORT: set(),
         RESTORE: {"force"},
