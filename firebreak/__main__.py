@@ -1,7 +1,8 @@
 """Change the firmware on an Echo Dot (2nd Generation), an Echo (2nd
-Generation), an Echo Dot (3rd Generation), an Echo Spot (1st Generation) or an
-Echo Show 5 (2nd Generation) over USB: unlock it, or return it to stock. It
-discovers what state the Echo is in and moves it toward the target.
+Generation), an Echo Dot (3rd Generation), an Echo Spot (1st Generation), an
+Echo Show 5 (2nd Generation) or an Echo Input over USB: unlock it, or return it
+to stock. It discovers what state the Echo is in and moves it toward the
+target.
 """
 
 from __future__ import annotations
@@ -26,6 +27,7 @@ from firebreak.devices import (
     DEFAULT_BUILDS,
     DEFAULTS,
     FIREOS5_BUILDS,
+    KAMAKIRI_UNLOCKS,
     TARGETS,
     biscuit,
 )
@@ -33,6 +35,7 @@ from firebreak.emos import child_emos
 from firebreak.entry import (
     BOOTROM,
     FASTBOOT,
+    HARDWARE_CODES,
     REBOOT,
     SHORT,
     TWRP,
@@ -99,6 +102,13 @@ Rortiz2 takes support for that work.
   https://www.paypal.com/paypalme/R0rt1z2/
   https://ko-fi.com/r0rt1z2
   https://github.com/sponsors/R0rt1z2
+Ben Grisdale (bengris32) made kamakiri-cupcake, the unlock for the Echo
+Input, with the help of Rortiz2. He also helped Rortiz2 with amonet-koboreru,
+a preloader exploit.
+  https://github.com/bengris32
+  https://paypal.me/bengris32
+  https://github.com/R0rt1z2/kamakiri/tree/mt8516-cupcake
+  https://xdaforums.com/t/unlock-root-twrp-unbrick-amazon-echo-input-2018-cupcake.4797603/
 AntiEngineer helped find the pins and bring up UART on a Dot.
 topjohnwu wrote Magisk, which roots Fire OS 5.
   https://github.com/topjohnwu/Magisk
@@ -108,7 +118,7 @@ mtkclient, by bkerler, agrees with two of firebreak's bootrom addresses.
   https://github.com/bkerler/mtkclient
 ftvdb keeps an archive of Fire OS builds.
   https://ftvdb.com/"""
-DEVICES = {device.name: device for device in TARGETS}
+DEVICES = {device.name: device for device in (*TARGETS, *KAMAKIRI_UNLOCKS)}
 NO_WAIT = "--no-wait"
 NS_VERSION = re.compile(pattern=r"-NS(\d{4})(\d*)_")
 REPORT = "report"
@@ -398,7 +408,10 @@ def cli() -> None:
     SESSION.fastboot = not options.end_in_fireos
     SESSION.no_wait = options.force
     SESSION.short = options.command == SHORT
-    SESSION.device = DEVICES.get(options.device)
+    if options.command in {SHORT, TWRP}:
+        SESSION.device = DEVICES.get(options.device)
+    else:
+        SESSION.bootrom_answer = DEVICES.get(options.device)
     command = {
         BACKUP: functools.partial(
             backup, directory=options.directory, force=options.force
@@ -565,7 +578,10 @@ def option_parents(*, hidden: bool = False) -> dict[str, argparse.ArgumentParser
         if hidden
         else "whose test point to describe, which an Echo that shows no light"
         " cannot say itself. Every other command reads the device from the"
-        " Echo. One of: "
+        " Echo, and takes it only where the Echo's bootrom is one that several"
+        " devices share: "
+        + ", ".join(sorted(shared_bootroms()))
+        + ". One of: "
         + ", ".join(f"{device.name} for the {device.title}" for device in TARGETS),
     )
     return made
@@ -614,7 +630,7 @@ def parsed() -> argparse.Namespace:
         SHORT: {"device"},
         STOCK: {"end_in_fireos", "force", "no_wait"},
         SURVEY: set(),
-        TWRP: {"force"},
+        TWRP: {"device", "force"},
         WRITE_TEST: set(),
     }.get(options.command, {"factory_reset", "force", "insecure_adb"})
     for option in sorted(
@@ -628,6 +644,8 @@ def parsed() -> argparse.Namespace:
         }
         - takes
     ):
+        if option == "device" and options.device in shared_bootroms():
+            continue
         if getattr(options, option):
             dashed = option.replace("_", "-")
             parser.error(message=f"{options.command} takes no --{dashed}")
@@ -664,6 +682,15 @@ def reported() -> None:
         )
     finally:
         screen.release()
+
+
+def shared_bootroms() -> set[str]:
+    return {
+        device.name
+        for sharing in HARDWARE_CODES.values()
+        if len(sharing) > 1
+        for device in sharing
+    }
 
 
 def stock_build(*, device: Device, force: bool, wanted: str) -> None:

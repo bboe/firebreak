@@ -16,6 +16,27 @@ if TYPE_CHECKING:
 PACKET = 8
 
 
+class Asking:
+    def __init__(self, *, answers: list[int | None], interrupted: bool) -> None:
+        self.answers = answers
+        self.interrupted = interrupted
+        self.returncode: int | None = None
+        self.terminated = False
+
+    def poll(self) -> int | None:
+        if self.interrupted:
+            raise KeyboardInterrupt
+        self.returncode = self.answers.pop(0)
+        return self.returncode
+
+    def terminate(self) -> None:
+        self.terminated = True
+
+    def wait(self) -> int:
+        self.returncode = -15
+        return self.returncode
+
+
 class FakeDevice:
     def __init__(
         self, *, data: object = None, disposed: bool = False, refuse: bool = False
@@ -294,6 +315,34 @@ def test_a_backend_on_windows_with_no_libusb_says_how_to_install_it(
     monkeypatch.setattr(name="get_backend", target=libusb1, value=lambda: None)
     with pytest.raises(expected_exception=libusb.NoLibusbError, match="#windows"):
         libusb.backend()
+
+
+@pytest.mark.parametrize(
+    ("answers", "back", "interrupted", "granted"),
+    [
+        ([None, 0], [False], False, True),
+        ([None, 1], [False], False, False),
+        ([None], [True], False, None),
+        ([], [], True, None),
+    ],
+    ids=["granted", "refused", "adb-answered", "ctrl-c"],
+)
+def test_a_cancelable_sudo_prompt_ends_when_adb_answers_or_on_ctrl_c(
+    *,
+    answers: list[int | None],
+    back: list[bool],
+    granted: bool | None,
+    interrupted: bool,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    asking = Asking(answers=answers, interrupted=interrupted)
+    monkeypatch.setattr(name="ELEVATES", target=libusb, value=True)
+    monkeypatch.setattr(
+        name="Popen", target=libusb.subprocess, value=lambda *_, **__: asking
+    )
+    monkeypatch.setattr(name="sleep", target=libusb.time, value=lambda _: None)
+    assert libusb.authorize(cancel=lambda: back.pop(0)) is granted
+    assert asking.terminated is (granted is None)
 
 
 def test_a_device_with_no_cdc_interface_is_named() -> None:

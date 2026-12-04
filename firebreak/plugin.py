@@ -22,6 +22,7 @@ class Author:
     name: str
     short_name: str
     support: tuple[str, ...] = ()
+    support_text: str = ""
 
 
 @dataclasses.dataclass(frozen=True)
@@ -42,6 +43,7 @@ class Device:
     full_restore: bool = True
     hardware_code: int | None = None
     hides_updater: bool = True
+    keeps_recovery_command: bool = False
     layouts: tuple[Layout, ...] = ()
     models: frozenset[str] = frozenset()
     named_by_bootloader: bool = True
@@ -182,7 +184,7 @@ class Unlock:
     requires: frozenset[Feature]
     source: Download
     version: str
-    author: Author | None = None
+    authors: tuple[Author, ...] = ()
     fastbricks: dict[str, str] = dataclasses.field(default_factory=dict)
     files: dict[str, Download] = dataclasses.field(default_factory=dict)
     layout: Layout | None = None

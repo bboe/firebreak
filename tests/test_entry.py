@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import builtins
 import itertools
 import types
 from typing import TYPE_CHECKING
@@ -8,14 +9,24 @@ import pytest
 
 from firebreak import entry, twrp
 from firebreak.devices import BISCUIT, CROWN, DONUT, RADAR
+from firebreak.devices.cupcake import CUPCAKE
+from firebreak.identify import UsbDevice
 from firebreak.states import State
 from firebreak.ui import ARGUMENTS, SESSION, FatalError
 
 if TYPE_CHECKING:
     from collections.abc import Iterable
 
+    from firebreak.plugin import Device
+
 
 NOTHING = types.SimpleNamespace(device=None)
+
+
+def answered(*, answer: str, monkeypatch: pytest.MonkeyPatch, tty: bool = True) -> None:
+    monkeypatch.setattr(name="isatty", target=entry.sys.stdin, value=lambda: tty)
+    monkeypatch.setattr(name="isatty", target=entry.sys.stdout, value=lambda: tty)
+    monkeypatch.setattr(name="input", target=builtins, value=lambda _: answer)
 
 
 def bootrom(*, monkeypatch: pytest.MonkeyPatch, states: Iterable[State]) -> list[str]:
@@ -131,6 +142,29 @@ def reads(*, monkeypatch: pytest.MonkeyPatch, states: Iterable[State]) -> list[s
     return done
 
 
+def test_a_bootrom_device_asks_which_echo_shares_its_hardware_code(
+    *, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    done = bootrom(monkeypatch=monkeypatch, states=[State.BOOTROM])
+    monkeypatch.setattr(name="device", target=SESSION, value=None)
+    answered(answer=" 1\n", monkeypatch=monkeypatch)
+    monkeypatch.setattr(
+        name="amonet_payload",
+        target=entry,
+        value=lambda: (done.append("fetched the payload"), "payload.bin")[1],
+    )
+    monkeypatch.setattr(name="hardware_code", target=SESSION, value=DONUT.hardware_code)
+    monkeypatch.setattr(name="answering_payload", target=entry, value=lambda: None)
+    assert entry.bootrom_device() is DONUT
+    assert SESSION.device is DONUT
+    assert "ran the payload" not in done
+    assert "fetched the payload" not in done
+    assert "disabled the watchdog" in done
+    out = capsys.readouterr().out
+    assert "1. Echo Dot (3rd Generation) (donut)" in out
+    assert "2. Echo Input (cupcake)" in out
+
+
 def test_a_bootrom_device_joins_a_payload_that_already_holds_one(
     *, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -147,22 +181,16 @@ def test_a_bootrom_device_joins_a_payload_that_already_holds_one(
     assert done == []
 
 
-def test_a_bootrom_device_names_a_donut_by_its_hardware_code(
+def test_a_bootrom_device_keeps_the_echo_usb_named_where_codes_are_shared(
     *, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     done = bootrom(monkeypatch=monkeypatch, states=[State.BOOTROM])
-    monkeypatch.setattr(name="device", target=SESSION, value=None)
-    monkeypatch.setattr(
-        name="amonet_payload",
-        target=entry,
-        value=lambda: (done.append("fetched the payload"), "payload.bin")[1],
-    )
-    monkeypatch.setattr(name="hardware_code", target=SESSION, value=DONUT.hardware_code)
+    monkeypatch.setattr(name="device", target=SESSION, value=CUPCAKE)
+    monkeypatch.setattr(name="hardware_code", target=SESSION, value=0x8167)
     monkeypatch.setattr(name="answering_payload", target=entry, value=lambda: None)
-    assert entry.bootrom_device() is DONUT
-    assert SESSION.device is DONUT
-    assert "ran the payload" not in done
-    assert "fetched the payload" not in done
+    answered(answer="1", monkeypatch=monkeypatch)
+    assert entry.bootrom_device() is CUPCAKE
+    assert "disabled the watchdog" not in done
 
 
 def test_a_bootrom_device_reads_nothing_in_another_state(
@@ -193,6 +221,24 @@ def test_a_bootrom_device_reads_the_bootloader_and_holds_the_bootrom(
         "ran the payload",
     ]
     assert SESSION.device is RADAR
+
+
+def test_a_bootrom_device_takes_the_device_answer_where_codes_are_shared(
+    *, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    done = bootrom(monkeypatch=monkeypatch, states=[State.BOOTROM])
+    monkeypatch.setattr(name="device", target=SESSION, value=None)
+    monkeypatch.setattr(name="bootrom_answer", target=SESSION, value=CUPCAKE)
+    monkeypatch.setattr(name="hardware_code", target=SESSION, value=0x8167)
+    monkeypatch.setattr(name="answering_payload", target=entry, value=lambda: None)
+    answered(answer="", monkeypatch=monkeypatch)
+    monkeypatch.setattr(
+        name="input",
+        target=builtins,
+        value=lambda _: pytest.fail("a run given --device asks nothing"),
+    )
+    assert entry.bootrom_device() is CUPCAKE
+    assert "disabled the watchdog" not in done
 
 
 def test_a_bootrom_device_that_cannot_fetch_amonet_says_the_echo_is_held(
@@ -506,6 +552,12 @@ def test_a_bootrom_from_another_family_stops_an_amonet_run(
     bootrom(monkeypatch=monkeypatch, states=[State.BOOTROM])
     monkeypatch.setattr(name="hardware_code", target=SESSION, value=DONUT.hardware_code)
     monkeypatch.setattr(name="answering_payload", target=entry, value=lambda: None)
+    monkeypatch.setattr(
+        name="input",
+        target=builtins,
+        value=lambda _: pytest.fail("a run named by --device asks nothing"),
+    )
+    assert SESSION.device is not None
     with pytest.raises(
         expected_exception=entry.NotAmonetError, match="amonet does not unlock"
     ) as caught:
@@ -528,6 +580,50 @@ def test_a_bootrom_is_read_once_however_often_it_is_asked_for(
     assert entry.bootrom_device() is None
     assert entry.bootrom_device() is None
     assert reads == [1]
+
+
+def test_a_bootrom_shared_by_several_echoes_stops_at_the_end_of_input(
+    *, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    bootrom(monkeypatch=monkeypatch, states=[State.BOOTROM])
+    monkeypatch.setattr(name="device", target=SESSION, value=None)
+    monkeypatch.setattr(name="hardware_code", target=SESSION, value=0x8167)
+    monkeypatch.setattr(name="answering_payload", target=entry, value=lambda: None)
+    answered(answer="", monkeypatch=monkeypatch)
+
+    def ended(_: str) -> str:
+        raise EOFError
+
+    monkeypatch.setattr(name="input", target=builtins, value=ended)
+    with pytest.raises(FatalError, match="Nothing was written"):
+        entry.bootrom_device()
+
+
+@pytest.mark.parametrize(
+    ("answer", "force", "tty", "said"),
+    [
+        ("3", False, True, "Nothing was written"),
+        ("cupcake", False, True, "Nothing was written"),
+        ("1", True, True, "--device donut, --device cupcake"),
+        ("1", False, False, "--device donut, --device cupcake"),
+    ],
+)
+def test_a_bootrom_shared_by_several_echoes_writes_nothing_without_an_answer(
+    *,
+    answer: str,
+    force: bool,
+    monkeypatch: pytest.MonkeyPatch,
+    said: str,
+    tty: bool,
+) -> None:
+    bootrom(monkeypatch=monkeypatch, states=[State.BOOTROM])
+    monkeypatch.setattr(name="device", target=SESSION, value=None)
+    monkeypatch.setattr(name="no_wait", target=SESSION, value=force)
+    monkeypatch.setattr(name="hardware_code", target=SESSION, value=0x8167)
+    monkeypatch.setattr(name="answering_payload", target=entry, value=lambda: None)
+    answered(answer=answer, monkeypatch=monkeypatch, tty=tty)
+    with pytest.raises(FatalError, match=said):
+        entry.bootrom_device()
 
 
 def test_a_device_the_run_was_given_is_not_corrected_but_refused(
@@ -583,6 +679,24 @@ def test_a_fastboot_entry_waits_for_the_gesture_without_a_limit(
     entry.fastboot_entry()
     assert len(done) == 1
     assert "Start the Echo Dot (2nd Generation)'s fastboot" in done[0]
+
+
+def test_a_first_wait_gives_the_adb_off_gesture_once_it_is_due(
+    *, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    said: list[str] = []
+    gestures = iter(["", "hold it"])
+    reported = iter([State.NONE, State.NONE, State.UNLOCKED_TWRP])
+    monkeypatch.setattr(name="state", target=entry, value=lambda: next(reported))
+    monkeypatch.setattr(name="noticed", target=entry, value=lambda: None)
+    monkeypatch.setattr(name="sleep", target=entry.time, value=lambda _: None)
+    monkeypatch.setattr(
+        name="say", target=entry, value=lambda *, text: said.append(text)
+    )
+    monkeypatch.setattr(name="adb_off", target=entry, value=lambda **_: next(gestures))
+    assert entry.awaited() == State.UNLOCKED_TWRP
+    assert said[0].startswith("Waiting for the")
+    assert said[1:] == ["hold it"]
 
 
 def test_a_marker_from_another_echo_is_corrected_not_obeyed(
@@ -729,6 +843,27 @@ def test_a_short_refuses_a_donut_that_usb_names(
     assert done == []
 
 
+def test_a_skipped_password_gives_no_gesture(
+    *, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(name="device", target=SESSION, value=CUPCAKE)
+    monkeypatch.setattr(
+        name="echo_devices",
+        target=entry,
+        value=lambda: [
+            UsbDevice(
+                manufacturer="Amazon",
+                product="AEOCK",
+                product_id=0x2008,
+                serial="SERIAL",
+                vendor_id=0x0E8D,
+            )
+        ],
+    )
+    monkeypatch.setattr(name="authorized", target=entry, value=lambda **_: False)
+    assert entry.adb_off(what=entry.BOOTROM) == ""
+
+
 def test_a_twrp_entry_asks_a_rooted_donuts_bootloader_for_its_recovery(
     *, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -853,6 +988,7 @@ def test_a_twrp_entry_names_an_unnamed_bootrom_as_it_was_told(
         states=[State.NONE, State.BOOTROM, State.UNLOCKED_FASTBOOT],
     )
     monkeypatch.setattr(name="device", target=SESSION, value=None)
+    monkeypatch.setattr(name="identify", target=entry, value=lambda: NOTHING)
     with pytest.raises(StopIteration):
         entry.twrp_entry(force=False, named=DONUT)
     assert SESSION.device is DONUT
@@ -922,6 +1058,7 @@ def test_a_twrp_entry_takes_no_told_name_its_bootrom_cannot_unlock(
     monkeypatch.setattr(
         name="identify", target=entry, value=lambda: types.SimpleNamespace(device=None)
     )
+    monkeypatch.setattr(name="bootrom_device", target=entry, value=lambda: None)
     with pytest.raises(FatalError, match="cannot tell which Echo this is"):
         entry.twrp_entry(force=False, named=RADAR)
     assert not [line for line in done if line.startswith("asked:")]
@@ -1067,6 +1204,75 @@ def test_a_walk_stops_waiting_for_an_echo_that_never_comes(
     monkeypatch.setattr(name="monotonic", target=entry.time, value=monotonic)
     with pytest.raises(FatalError, match="firebreak short` reaches that one"):
         entry.fastboot_entry()
+
+
+@pytest.mark.parametrize(
+    ("current", "answers"),
+    [
+        (State.NONE, False),
+        (State.BOOTROM, False),
+        (State.PRELOADER, False),
+        (State.UNLOCKED_TWRP, True),
+    ],
+)
+def test_adb_answers_once_the_echo_leaves_none(
+    *, answers: bool, current: State, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(name="state", target=entry, value=lambda: current)
+    assert entry.adb_answers() is answers
+
+
+@pytest.mark.parametrize(
+    ("seen", "what", "told"),
+    [
+        ((CUPCAKE, "AEOCK"), entry.BOOTROM, True),
+        ((CUPCAKE, "AEOCK"), entry.TWRP, True),
+        ((CUPCAKE, "AEOCK"), "fastboot", False),
+        ((CUPCAKE, "AEODN"), entry.BOOTROM, False),
+        ((BISCUIT, "RS03QR"), entry.BOOTROM, False),
+    ],
+)
+def test_an_echo_on_usb_with_adb_off_is_sent_to_its_bootrom(
+    *,
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+    seen: tuple[Device, str],
+    told: bool,
+    what: str,
+) -> None:
+    device, product = seen
+    asked: list[Device] = []
+    monkeypatch.setattr(name="device", target=SESSION, value=device)
+    monkeypatch.setattr(
+        name="echo_devices",
+        target=entry,
+        value=lambda: [
+            UsbDevice(
+                manufacturer="Amazon",
+                product=product,
+                product_id=0x2008,
+                serial="SERIAL",
+                vendor_id=0x0E8D,
+            )
+        ],
+    )
+    monkeypatch.setattr(
+        name="authorized",
+        target=entry,
+        value=lambda **options: asked.append(options["cancel"]) or True,
+    )
+    gesture = entry.adb_off(what=what)
+    out = " ".join(capsys.readouterr().out.split())
+    if told:
+        assert gesture == device.short_gesture
+        assert "It may still be booting" in out
+        assert asked == [entry.adb_answers]
+        assert entry.adb_off(what=what) == ""
+        assert asked == [entry.adb_answers]
+    else:
+        assert gesture == ""
+        assert not out
+        assert not asked
 
 
 def test_an_entry_gives_up_on_a_state_that_will_not_move(

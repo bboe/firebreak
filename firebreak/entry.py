@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import contextlib
 import functools
+import sys
 import time
 from typing import TYPE_CHECKING
 
@@ -24,8 +25,8 @@ from firebreak.devices import (
     KAMAKIRI_UNLOCKS,
 )
 from firebreak.host import run
-from firebreak.identify import POLL, identify
-from firebreak.kamakiri_step import kamakiri_step
+from firebreak.identify import POLL, echo_devices, identify
+from firebreak.kamakiri_step import authorized, kamakiri_step
 from firebreak.mediatek.usbdl import UsbdlError
 from firebreak.probe import state
 from firebreak.route import TWRPS, password_first
@@ -41,8 +42,10 @@ from firebreak.ui import (
     confirm,
     passed,
     say,
+    show,
     this_command,
     title,
+    warn,
 )
 from firebreak.unlock import (
     amonet_chain,
@@ -73,13 +76,22 @@ FASTBOOTS = frozenset({
     State.STOCK_FIREOS5_FASTBOOT,
 })
 HARDWARE_CODES = {
-    unlock.device.hardware_code: unlock.device
-    for unlock in KAMAKIRI_UNLOCKS.values()
-    if unlock.device.hardware_code is not None
+    code: tuple(
+        sorted(
+            (
+                unlock.device
+                for unlock in KAMAKIRI_UNLOCKS.values()
+                if unlock.device.hardware_code == code
+            ),
+            key=lambda device: device.title,
+        )
+    )
+    for code in {unlock.device.hardware_code for unlock in KAMAKIRI_UNLOCKS.values()}
+    if code is not None
 }
 LOCKED_FASTBOOTS = frozenset({State.STOCK_FASTBOOT, State.STOCK_FIREOS5_FASTBOOT})
 LOCKED = frozenset({State.STOCK_BOOTED, *LOCKED_FASTBOOTS})
-NAMELESS = frozenset({State.BOOTROM, State.NONE, State.PRELOADER})
+NAMELESS = frozenset({State.BOOTROM, State.PRELOADER})
 ONLY_THE_PAYLOAD = (
     "Only amonet's payload can write one back from there, and an eMMC that payload"
     " cannot reach keeps the Echo in its bootrom for good"
@@ -140,6 +152,31 @@ class NotAmonetError(FatalError):
         )
 
 
+def adb_answers() -> bool:
+    return state() not in {State.NONE, *NAMELESS}
+
+
+def adb_off(*, what: str) -> str:
+    device = SESSION.device
+    if (
+        SESSION.adb_off_told
+        or what not in {BOOTROM, TWRP}
+        or device not in KAMAKIRI_UNLOCKS
+        or not any(usb.product in device.models for usb in echo_devices())
+    ):
+        return ""
+    SESSION.adb_off_told = True
+    say(
+        text=f"The {device.title} is on USB, but adb does not answer. It may"
+        " still be booting, and then the run goes on by itself. If it runs its"
+        " firmware with adb off, which this run cannot reach, it has to start in"
+        " its bootrom instead, and the run goes on from there."
+    )
+    if not authorized(cancel=adb_answers):
+        return ""
+    return device.short_gesture
+
+
 def already_held() -> bool:
     live = answering()
     if live is None:
@@ -167,6 +204,9 @@ def awaited() -> State:
         if not said:
             said = True
             say(text=awaiting())
+        gesture = adb_off(what=BOOTROM) if current == State.NONE else ""
+        if gesture:
+            say(text=gesture)
         if time.monotonic() - since > STUCK:
             raise FatalError(
                 message=f"the {known()} has read as {shown(current=current)} for"
@@ -448,8 +488,9 @@ def reached(*, erase: Callable[[], str] | None) -> Client:
         return live
     if client is None:
         raise FatalError(message=f"the {known()} did not reach its bootrom.")
-    named = HARDWARE_CODES.get(SESSION.hardware_code)
-    if named is not None:
+    sharing = HARDWARE_CODES.get(SESSION.hardware_code)
+    if sharing:
+        named = sharing_device(client=client, sharing=sharing)
         with contextlib.suppress(OSError):
             client.port.close()
         raise NotAmonetError(device=named)
@@ -527,6 +568,44 @@ def rooted_to_twrp() -> None:
     restart_into_twrp(device=known_device())
 
 
+def sharing_device(*, client: Bootrom, sharing: tuple[Device, ...]) -> Device:
+    for named in (SESSION.device, SESSION.bootrom_answer):
+        if named in sharing:
+            return named
+    if len(sharing) == 1 or SESSION.device is not None:
+        return sharing[0]
+    names = ", ".join(f"--device {device.name}" for device in sharing)
+    if SESSION.no_wait or not (sys.stdin.isatty() and sys.stdout.isatty()):
+        with contextlib.suppress(OSError):
+            client.port.close()
+        raise FatalError(
+            message="this Echo's bootrom answers as each of these does, and"
+            f" nothing else here names it: {names}. {unwritten()} Run"
+            f" {this_command()} again with the one it is."
+        )
+    with contextlib.suppress(OSError, UsbdlError):
+        client.disable_watchdog()
+    PROGRESS.end()
+    warn(
+        text="This Echo's bootrom answers the same as each of these, so only"
+        " you can say which it is:"
+    )
+    for number, device in enumerate(sharing, start=1):
+        show(text=f"  {number}. {device.title} ({device.name})")
+    try:
+        answer = input("Type its number: ").strip()
+    except EOFError as error:
+        raise FatalError(message="Nothing was written.") from error
+    if answer not in {str(number) for number in range(1, len(sharing) + 1)}:
+        raise FatalError(message="Nothing was written.")
+    chosen = sharing[int(answer) - 1]
+    say(
+        text=f"Before anything is written, the run reads this Echo's IDME and"
+        f" stops if it does not name an {chosen.title}."
+    )
+    return chosen
+
+
 def short_entry() -> None:
     PROGRESS.steps = None
     SESSION.short = True
@@ -568,6 +647,8 @@ def twrp_entry(  # ruff: ignore[complex-structure]
                 f" {named.title}, and reaching its TWRP unlocks it first, which"
                 " rewrites its preloader, its bootloaders, its TEE and its recovery",
             )
+        if SESSION.device is None:
+            bootrom_device()
         device = known_device()
         if device not in KAMAKIRI_UNLOCKS:
             raise FatalError(
@@ -672,13 +753,17 @@ def unseen(
         )
     if silent is not None and time.monotonic() - since > QUIET:
         raise FatalError(message=silent())
-    if said or PROGRESS.open:
+    if PROGRESS.open:
         return said
-    say(
-        text=f"Waiting for the {known()} on USB. A reboot reads this way"
-        " until it comes back. An Echo that shows no light never does:"
-        f" `firebreak {SHORT}` reaches that one."
-    )
+    gesture = adb_off(what=what)
+    if gesture:
+        say(text=gesture)
+    elif not said:
+        say(
+            text=f"Waiting for the {known()} on USB. A reboot reads this way"
+            " until it comes back. An Echo that shows no light never does:"
+            f" `firebreak {SHORT}` reaches that one."
+        )
     return True
 
 

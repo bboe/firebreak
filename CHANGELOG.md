@@ -4,7 +4,27 @@ This project adheres to [Semantic Versioning](https://semver.org).
 
 ## Unreleased
 
+### Added
+
+- The Echo Input, cupcake, with kamakiri-cupcake v1.0.0 by Ben Grisdale
+  (bengris32), made with the help of Rortiz2. `unlock` roots Fire OS 6 8888
+  with boot-root.zip, as on the Echo Dot (3rd Generation), and `twrp`,
+  `backup`, `restore` and `stock` work as they do there. `stock` takes 23 builds.
+- An Echo running its firmware with adb off is named from USB, so a run tells
+  you to start it in its bootrom and asks for sudo before the button hold.
+  Ctrl+C skips that prompt for an Echo that is only booting, and the prompt
+  ends by itself once adb answers.
+
 ### Changed
+
+- An Echo Dot (3rd Generation) and an Echo Input report the same bootrom. A
+  run that finds that bootrom with no `--device` asks which Echo it is, then
+  checks the answer against the Echo's own IDME before it writes. With no
+  terminal to ask, it stops and names the `--device` values. Every command
+  now takes `--device` for those two Echoes, to give that answer.
+- On an Echo Input, firebreak clears `boot-recovery` from `misc` once TWRP
+  answers and at the end of a `restore`. Nothing on the Input clears it, so
+  it would otherwise start TWRP on every boot.
 
 - `stock` checks that its format of userdata erased it, as `unlock
   --factory-reset` does: it writes 1 MiB of random bytes near the end of
