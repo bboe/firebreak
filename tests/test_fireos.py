@@ -528,6 +528,50 @@ def test_an_updater_that_stays_visible_stops_the_run_after_a_minute(
     assert len(adb.commands(holding="pm hide " + fireos.UPDATER)) == 7
 
 
+@pytest.mark.usefixtures("fireos6")
+def test_an_upgrade_is_confirmed_once_per_run(
+    *, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    asked: list[dict[str, object]] = []
+    monkeypatch.setattr(
+        name="confirm", target=fireos, value=lambda **o: asked.append(o)
+    )
+    fireos.SESSION.no_wait = True
+    fireos.confirm_upgrade(build="4315")
+    fireos.confirm_upgrade(build="4315")
+    assert [ask["force"] for ask in asked] == [True]
+    assert "Fire OS 6 8888 over it" in str(asked[0]["what"])
+
+
+@pytest.mark.parametrize(
+    ("build", "confirmed", "moved", "stock_seen"),
+    [
+        ("8888", False, False, False),
+        ("4315", False, True, False),
+        ("8349", True, False, False),
+        ("8349", False, False, True),
+    ],
+)
+@pytest.mark.usefixtures("fireos6")
+def test_an_upgrade_is_not_asked_about_where_nothing_added_is_lost(
+    *,
+    build: str,
+    confirmed: bool,
+    monkeypatch: pytest.MonkeyPatch,
+    moved: bool,
+    stock_seen: bool,
+) -> None:
+    asked: list[dict[str, object]] = []
+    monkeypatch.setattr(
+        name="confirm", target=fireos, value=lambda **o: asked.append(o)
+    )
+    fireos.SESSION.migration_confirmed = moved
+    fireos.SESSION.stock_seen = stock_seen
+    fireos.SESSION.upgrade_confirmed = confirmed
+    fireos.confirm_upgrade(build=build)
+    assert asked == []
+
+
 @pytest.mark.parametrize(("said", "warned"), [("erased-ok", 0), ("rm: busy", 1)])
 @pytest.mark.parametrize("wiped", [True, False])
 def test_erased_warns_when_the_delete_does_not_report_back(
@@ -1000,7 +1044,6 @@ def test_fire_os_6_4315_with_a_setup_still_to_move_writes_the_other_slot_first(
 def test_fire_os_6_4315_with_no_setup_to_move_upgrades_at_once(
     *, adb: FakeAdb, migration: dict[str, list[object]]
 ) -> None:
-    del migration
     adb.answers["build-ok"] = [
         "mount-ok\nro.build.version.name=Fire OS 6.5.5.5 (NS6555/4315)\nbuild-ok"
     ]
@@ -1012,6 +1055,8 @@ def test_fire_os_6_4315_with_no_setup_to_move_upgrades_at_once(
     assert adb.commands(holding="migrated-ok") == []
     assert adb.commands(holding="start otad") == []
     assert len(adb.commands(holding="twrp install /sdcard/update.zip")) == 2
+    assert len(migration["confirm"]) == 1
+    assert "holds Fire OS 6 4315" in str(migration["confirm"][0])
 
 
 @pytest.mark.usefixtures("fireos6")
@@ -1108,6 +1153,10 @@ def test_fire_os_6_installs_the_default_over_an_older_build_and_keeps_data(
     pushed: list[tuple[pathlib.Path, str]],
 ) -> None:
     monkeypatch.setattr(name="factory_reset", target=fireos.ARGUMENTS, value=False)
+    asked: list[dict[str, object]] = []
+    monkeypatch.setattr(
+        name="confirm", target=fireos, value=lambda **o: asked.append(o)
+    )
     builds = fireos.BUILDS[fireos.ARGUMENTS.target.device]
     assert (fireos.build_number(name=name) in builds) is listed
     adb.answers["bcbtool get_active"] = [
@@ -1123,6 +1172,8 @@ def test_fire_os_6_installs_the_default_over_an_older_build_and_keeps_data(
     assert len(adb.commands(holding="twrp install /sdcard/update.zip")) == 2
     assert fireos.PROGRESS.steps == fireos.PROGRESS.step
     assert adb.asked[-1] == ["adb", "reboot"]
+    assert len(asked) == 1
+    assert f"holds Fire OS 6 {fireos.build_number(name=name)}." in str(asked[0]["what"])
 
 
 @pytest.mark.usefixtures("fireos6")
@@ -1222,7 +1273,7 @@ def test_fire_os_6_patches_the_installed_build_unless_reset(
     monkeypatch.setattr(name="factory_reset", target=fireos.ARGUMENTS, value=False)
     adb.answers["bcbtool get_active"] = ["0\nb\nslot-ok"]
     adb.answers["build-ok"] = [
-        "mount-ok\nro.build.version.name=Fire OS 6.5.7.5 (NS6575/8349)\nbuild-ok"
+        "mount-ok\nro.build.version.name=Fire OS 6575.1 (NS65751/8888)\nbuild-ok"
     ]
     fireos.stage_install_fireos6()
     assert [remote for _, remote in pushed] == [

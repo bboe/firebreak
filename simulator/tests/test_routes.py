@@ -83,13 +83,13 @@ def test_a_radar_backup_restores_onto_the_echo_it_came_from(
 
 
 @pytest.mark.parametrize(
-    argnames=("device", "start", "arguments", "want"),
+    argnames=("device", "start", "arguments", "wants"),
     argvalues=[
         pytest.param(
             "biscuit",
             "fastboot",
             ["unlock"],
-            "is rooted: Fire OS 6",
+            ("installing Fire OS 6 8888, second slot", "is rooted: Fire OS 6"),
             id="biscuit-unlock",
             marks=pytest.mark.biscuit,
         ),
@@ -97,7 +97,7 @@ def test_a_radar_backup_restores_onto_the_echo_it_came_from(
             "biscuit",
             "twrp",
             ["stock"],
-            "Stock 8349 is written",
+            ("Stock 8888 is written",),
             id="biscuit-stock",
             marks=pytest.mark.biscuit,
         ),
@@ -105,7 +105,7 @@ def test_a_radar_backup_restores_onto_the_echo_it_came_from(
             "radar",
             "fastboot",
             ["unlock"],
-            "is rooted: Fire OS 6",
+            ("is rooted: Fire OS 6",),
             id="radar-unlock",
             marks=pytest.mark.radar,
         ),
@@ -113,7 +113,7 @@ def test_a_radar_backup_restores_onto_the_echo_it_came_from(
             "donut",
             "stock-booted",
             ["unlock"],
-            "is rooted: Fire OS 6",
+            ("is rooted: Fire OS 6",),
             id="donut-unlock",
             marks=pytest.mark.donut,
         ),
@@ -121,7 +121,7 @@ def test_a_radar_backup_restores_onto_the_echo_it_came_from(
             "biscuit",
             "fireos5",
             ["unlock", "--force"],
-            "is rooted: Fire OS 6",
+            ("installing Fire OS 6 8888, second slot", "is rooted: Fire OS 6"),
             id="biscuit-fireos5-move",
             marks=pytest.mark.biscuit,
         ),
@@ -129,7 +129,7 @@ def test_a_radar_backup_restores_onto_the_echo_it_came_from(
             "biscuit",
             "fastboot",
             ["unlock", "--factory-reset", "--force"],
-            "is rooted: Fire OS 6",
+            ("installing Fire OS 6 8888, second slot", "is rooted: Fire OS 6"),
             id="biscuit-factory-reset",
             marks=pytest.mark.biscuit,
         ),
@@ -137,20 +137,26 @@ def test_a_radar_backup_restores_onto_the_echo_it_came_from(
             "donut",
             "twrp",
             ["stock"],
-            "runs stock 8349.",
+            ("runs stock 8349.",),
             id="donut-stock",
             marks=pytest.mark.donut,
         ),
     ],
 )
 def test_a_route_reaches_its_target(
-    *, arguments: list[str], device: str, start: str, tmp_path: pathlib.Path, want: str
+    *,
+    arguments: list[str],
+    device: str,
+    start: str,
+    tmp_path: pathlib.Path,
+    wants: tuple[str, ...],
 ) -> None:
     status, said = route(
         arguments=arguments, device=device, out=tmp_path / "run", start=start
     )
     assert status == 0, verdict(said=said)
-    assert want in said, verdict(said=said)
+    for want in wants:
+        assert want in said, verdict(said=said)
 
 
 @pytest.mark.biscuit
@@ -172,7 +178,7 @@ def test_an_unlock_after_a_stock_write_takes_the_new_lks_fastbrick(
     assert created.returncode == 0, created.stdout + created.stderr
     trace = WORK / "trace.jsonl"
     said = firebreak(arguments=["stock"], log=tmp_path / "stock.log", seconds=1800)
-    assert "Stock 8349 is written" in said, verdict(said=said)
+    assert "Stock 8888 is written" in said, verdict(said=said)
     stocked = len(trace.read_bytes())
     said = firebreak(arguments=["unlock"], log=tmp_path / "unlock.log", seconds=1800)
     assert "is rooted: Fire OS 6" in said, verdict(said=said)
@@ -183,16 +189,22 @@ def test_an_unlock_after_a_stock_write_takes_the_new_lks_fastbrick(
 
 
 @pytest.mark.parametrize(
-    argnames=("device", "stock"),
+    argnames=("device", "stock", "installed"),
     argvalues=[
         pytest.param(
-            "biscuit", "8146", id="biscuit-8146-unlock", marks=pytest.mark.biscuit
+            "biscuit",
+            "8146",
+            "8888",
+            id="biscuit-8146-unlock",
+            marks=pytest.mark.biscuit,
         ),
-        pytest.param("radar", "6436", id="radar-6436-unlock", marks=pytest.mark.radar),
+        pytest.param(
+            "radar", "6436", "8349", id="radar-6436-unlock", marks=pytest.mark.radar
+        ),
     ],
 )
 def test_an_unlock_from_an_older_stock_installs_fire_os_6(
-    *, device: str, stock: str, tmp_path: pathlib.Path
+    *, device: str, installed: str, stock: str, tmp_path: pathlib.Path
 ) -> None:
     status, said = route(
         arguments=["unlock"],
@@ -202,5 +214,5 @@ def test_an_unlock_from_an_older_stock_installs_fire_os_6(
         stock=stock,
     )
     assert status == 0, verdict(said=said)
-    assert "installing Fire OS 6 8349, second slot" in said, verdict(said=said)
+    assert f"installing Fire OS 6 {installed}, second slot" in said, verdict(said=said)
     assert "is rooted: Fire OS 6" in said, verdict(said=said)

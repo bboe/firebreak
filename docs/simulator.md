@@ -32,21 +32,22 @@ python3 simulator/trace.py --commands OUT.jsonl  # with the payload commands per
   of a plain `pytest` or `tox`, because each starts Docker and the whole set
   took 18 minutes on a Mac. Each test is marked with its device, so `-m` picks
   one device's. The route tests cover one route each: `unlock` on each device
-  from its simulated stock, the default 8349, which it roots in place, `unlock`
-  on a biscuit from 8146 and a radar from 6436, which fastbricks on the 2022 LK
-  and then installs 8349, the Fire OS 5 move, `--factory-reset`, which writes
-  Fire OS 6 over userdata, `stock` on a biscuit and a donut, a radar backup and
-  its restore, and on a biscuit made on 8146 a `stock` and then an `unlock`,
-  which must take 8349's fastbrick. The entry tests cover the entry commands.
-  The two older stocks are there for the Fire OS 6 install and the 2022
-  fastbrick, which a start on 8349 never reaches. Otherwise which build a route
-  starts from is the unit tests' concern, so no test repeats a route per build.
-  The entry tests run firebreak twice per case; the route tests run `run.sh`
-  once per route, a radar backup and its restore included, and need firebreak's
-  exit status 0 and its verdict. Each test's logs are in its pytest temporary
-  folder. With pytest-xdist's `-n`, each worker adds its name to
-  `FIREBREAK_SIM` and `FIREBREAK_SIM_CACHE`, such as `~/.cache/firebreak-sim-gw0`,
-  so each worker runs its own Dot.
+  from its simulated stock, 8349, which it roots in place on a radar and a donut
+  and replaces with the default 8888 on a biscuit, `unlock` on a biscuit from
+  8146 and a radar from 6436, which fastbricks on the 2022 LK and then installs
+  the default, the Fire OS 5 move, `--factory-reset`, which writes Fire OS 6
+  over userdata, `stock` on a biscuit and a donut, a radar backup and its
+  restore, and on a biscuit made on 8146 a `stock` and then an `unlock`, which
+  must take 8888's fastbrick. The entry tests cover the entry commands. The two
+  older stocks are there for the 2022 fastbrick, which a start on 8349 never
+  reaches, and the radar's also for the Fire OS 6 install, which a radar on 8349
+  skips. Otherwise which build a route starts from is the unit tests' concern,
+  so no test repeats a route per build. The entry tests run firebreak twice per
+  case; the route tests run `run.sh` once per route, a radar backup and its
+  restore included, and need firebreak's exit status 0 and its verdict. Each
+  test's logs are in its pytest temporary folder. With pytest-xdist's `-n`, each
+  worker adds its name to `FIREBREAK_SIM` and `FIREBREAK_SIM_CACHE`, such as
+  `~/.cache/firebreak-sim-gw0`, so each worker runs its own Dot.
 - `.github/workflows/simulator.yml` runs them on GitHub's Ubuntu runners in
   five jobs, all at once: biscuit's entry tests, its Fire OS 5 move, its other
   routes, donut's tests and radar's. Each job runs its tests with `-n auto`, a
@@ -111,9 +112,9 @@ python3 simulator/trace.py --commands OUT.jsonl  # with the payload commands per
   so another case, a link, a trailing slash or a relative path does not get
   past it. It also refuses when `HOME` is not set, and when the `firebreak`
   folder is a link. firebreak would otherwise write the real cache.
-- A new Dot holds Fire OS 6 8349, firebreak's default build on every device,
-  with the LK that build ships: `2c3569d-20260617` on a biscuit and a radar,
-  which takes `fastbrick-20260617.img`. `STOCK=8146` on a biscuit and
+- A new Dot holds Fire OS 6 8349, firebreak's default build on a radar and a
+  donut, with the LK that build ships: `2c3569d-20260617` on a biscuit and a
+  radar, which takes `fastbrick-20260617.img`. `STOCK=8146` on a biscuit and
   `STOCK=6436` on a radar start it on an older build instead, with the
   `63cb91b-20221007` LK, which takes `fastbrick-20221007.img`; `stocks` in
   `dot.py` lists each device's, and `dot.py create --stock` takes the same.
@@ -358,8 +359,8 @@ python3 simulator/trace.py --commands OUT.jsonl  # with the payload commands per
   OTA pads with zeros to a whole 4 KiB, so an extracted 5.5.5.4 LK matches
   `lk_a` both after the fastbrick and after `stock 5.5.5.4`. Each of the last
   two reads as stock. A stock LK reports the `lk_build_desc` firebreak's
-  survey reads from that image, so after `stock 8349` on a Dot made on 8146 it
-  reports 8349's LK, and the fastbrick firebreak then picks is 8349's. An LK
+  survey reads from that image, so after `stock 8888` on a Dot made on 8146 it
+  reports 8888's LK, and the fastbrick firebreak then picks is 8888's. An LK
   it cannot name does not boot. A
   restore extracts the OTA's LK before it writes it, so the Dot it leaves
   boots. A cache from before the folder named its device holds `stock-<build>`

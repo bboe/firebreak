@@ -160,14 +160,14 @@ options:
 
 commands for the Echo Dot (2nd Generation):
   stock [BUILD]
-      Amazon's Fire OS BUILD, 8349 when left out, which erases the whole
+      Amazon's Fire OS BUILD, 8888 when left out, which erases the whole
       Dot.
   unlock [TARGET], where TARGET is one of:
     fireos6, the default
-        boot-root.zip's root adb on Fire OS 6 8349, installed over an older
+        boot-root.zip's root adb on Fire OS 6 8888, installed over an older
         Fire OS 6, or over Fire OS 5.5.5.4 through Amazon's bridge build
         4315, if need be, which keeps the Dot's setup; with --factory-reset,
-        Fire OS 6 8349 with TWRP 3.7.0, with the Dot erased.
+        Fire OS 6 8888 with TWRP 3.7.0, with the Dot erased.
     fireos5
         rooted Fire OS 5.5.5.4 on amonet v1.1.0, with TWRP 3.7.0_9-bboe2.
 

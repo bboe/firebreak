@@ -1653,8 +1653,8 @@ unlock's, not the stock bytes.
 | target | ends in | stops at |
 | --- | --- | --- |
 | `unlock fireos5` | amonet v1.1.0, TWRP 3.7.0_9-bboe2, rooted Fire OS 5.5.5.4 | amonet-fireos5-bboe-booted |
-| `unlock fireos6 [--factory-reset]`, the default | amonet v2.0.1's TWRP, `boot-root.zip` on the Fire OS 6 installed; with `--factory-reset`, or no Fire OS 6 installed, on 8349 in both slots | unlocked-booted |
-| `stock [BUILD]` | Amazon's Fire OS 6 `BUILD`, 8349 when left out, the whole Echo erased | stock-booted |
+| `unlock fireos6 [--factory-reset]`, the default | amonet v2.0.1's TWRP, `boot-root.zip` on the Fire OS 6 installed; with `--factory-reset`, or no Fire OS 6 installed, on the default build in both slots: 8888 on a biscuit, 8349 on a radar or a donut | unlocked-booted |
+| `stock [BUILD]` | Amazon's Fire OS 6 `BUILD`, the default build when left out, the whole Echo erased | stock-booted |
 
 - Each poll picks the stage for the state found and the target, so a run
   goes from any state to any target, a rooted Echo included. Every state has
@@ -1791,6 +1791,25 @@ unlock's, not the stock bytes.
   given 8349 over it in 6 steps: 3 min 16 s and 4 min 16 s. On each, a
   marker file and `wpa_supplicant.conf`'s md5 survived, it was online after
   the boot, and `/sdcard` held no zip.
+- The install writes the OTA's system image to both slots, so whatever was added
+  to `/system` since the last install is gone, while `/data` keeps its side.
+  overdub puts its init `.rc` and a CA certificate in `/system` and its program
+  in `/data`. Measured 2026-12-06: on a biscuit upgraded from 8349 to 8888,
+  overdub no longer started, and installing it again fixed it. On another,
+  booted from a slot without overdub's `/system` files, Alexa's endpoint, kept
+  in `/data`, still named overdub's relay on `127.0.0.1:8443`, and Alexa did not
+  reach its cloud until overdub was installed on that slot.
+- So a run asks before that install, as the move does, and `--force` answers
+  for it. It asks once, before the reboot into TWRP when the Echo starts in
+  rooted Fire OS, or in TWRP when it starts there. It does not ask when the
+  same run found the Echo in its locked fastboot and unlocked it: only a stock
+  bootloader answers there, so nothing can have been added to `/system`. Nor
+  does it ask for a move this run asked about or carries out, because the
+  bridge in `/system` is firebreak's own. Nothing else proves stock. adb
+  reads `unauthorized` on a rooted Echo locked to another computer's key, and
+  a rooted Fire OS reads as stock until Magisk's `su` answers, so the run
+  asks after those. It asks too on a stock Echo reached through its bootrom,
+  as a donut is, when its build is older than the target's.
 - A slot with neither Fire OS 5 nor Fire OS 6 leaves nothing to keep, so the
   run installs the target's build as `--factory-reset` does. A slot with Fire
   OS 5 takes the move below, or stops. The OTA downloads in the background
@@ -2032,7 +2051,7 @@ moved the setup in 37 s.
 - So after the move, firebreak starts `otad` on 4315 and waits up to 5
   minutes for `persist.puffin.verify_migration` to read `true`, then stops
   `otad`. 4315 needs Wi-Fi and Alexa's cloud for that, so a Dot with neither
-  stops there, before 8349 is written. In TWRP the flag is
+  stops there, before the target build is written. In TWRP the flag is
   `/data/property/persist.puffin.verify_migration`, and a slot that already
   holds 4315 without it gets the same step. Its `rollback_required.txt` is
   gone, so the run starts 4315 for that and does not wait for a move.
@@ -2141,7 +2160,8 @@ like the others, so every state has a route to it: a rooted Echo goes to
 recovery, amonet v1.1.0's fastboot gets amonet v1.1.0's TWRP, Fire OS 5's
 locked fastboot gets the fastbrick, and in any TWRP the restore runs.
 
-- Only `stock` takes a `BUILD`, and without one it installs 8349. The run
+- Only `stock` takes a `BUILD`, and without one it installs the default:
+  8888 on a biscuit, 8349 on a radar or a donut. The run
   downloads the build before it touches the Echo.
 - `stock` takes every OTA ftvdb lists for the device, so an Echo can go back to
   whatever it ran before. A build is **verified** on a device once it has been
@@ -3046,6 +3066,34 @@ was tried, and the preloader refuses it.
 - The `bootrom` prompt says what the erase depends on instead: only amonet's
   payload can write a preloader back, and an eMMC that payload cannot reach
   keeps the Echo in its bootrom.
+
+#### Fire OS 6 8888, its target
+
+- biscuit's target is 8888, the newest build Amazon offers it; it was 8349
+  until then. So a rooted 8349 biscuit now counts as older and gets 8888 over
+  its data, as 8149 got 8349. biscuit 8888's LK and TEE are 8349's, so the
+  chain the unlock writes does not change. Before the change, `boot-root.zip`
+  had rooted 8888 in place on a biscuit on 2026-11-26, and the run's update
+  block and adb lock read back on it. radar and donut stay on 8349 until their
+  own upgrades are measured.
+- Measured on 2026-12-06 on four registered biscuits on rooted 8349: a plain
+  `unlock` installed 8888 over each in 6 steps, 4 min 40 s on the first, and
+  each kept its `map.db` registration and saved Wi-Fi. The one with its Wi-Fi
+  in range and nothing added to `/system` reached Alexa's cloud within a
+  minute of its first boot. Those runs predate the question before the
+  install.
+- Measured on 2026-12-07 on a biscuit put on stock 8349 by `stock 8349`: a
+  plain `unlock`, with no terminal and no `--force`, asked nothing, unlocked
+  it, installed 8888 in both slots and rooted it, 7 steps in 3 min 56 s, adb
+  locked.
+- `--factory-reset` was measured the same day on a rooted 8888 biscuit: 5 steps
+  in 3 min 16 s, then rooted 8888 with an empty `map.db`, no saved Wi-Fi and
+  adb locked.
+- The Fire OS 5 move now ends on 8888, where the measurements in its section
+  ended on 8349. Measured on 2026-12-06 on one biscuit from its Fire OS 5
+  backup, with `unlock --force`: 4315 moved the setup in 35 s and reached Alexa
+  in 130 s, the run added `SHA256WithRSA:1.0`, and 8888 started registered, on
+  its saved Wi-Fi, and reached Alexa's cloud. The whole run took 7 min 57 s.
 
 #### What is measured on a Dot
 

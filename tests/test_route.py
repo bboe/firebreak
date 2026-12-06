@@ -6,10 +6,10 @@ import types
 
 import pytest
 
-from firebreak import identify, route, stock, twrp, unlock
+from firebreak import fireos, identify, route, stock, twrp, unlock
 from firebreak.devices import BISCUIT, DONUT, RADAR, TARGETS, biscuit, radar
 from firebreak.devices.biscuit import BUILDS
-from firebreak.plugin import Author, ClearBoot0Header
+from firebreak.plugin import Author, ClearBoot0Header, Device
 
 
 class RanOutError(Exception):
@@ -103,9 +103,9 @@ class Run:
             raise RanOutError
         return self.states.pop(0)
 
-    def target(self, *, build: str = "", name: str) -> None:
+    def target(self, *, build: str = "", device: Device = BISCUIT, name: str) -> None:
         self.monkeypatch.setattr(
-            name="target", target=route.ARGUMENTS, value=TARGETS[BISCUIT][name]
+            name="target", target=route.ARGUMENTS, value=TARGETS[device][name]
         )
         self.monkeypatch.setattr(name="build", target=route.ARGUMENTS, value=build)
 
@@ -510,7 +510,7 @@ def test_a_fire_os_5_route_fetches_what_it_needs_and_builds_the_system(
 @pytest.mark.parametrize(
     ("name", "build", "downloaded"),
     [
-        ("fireos6", "", "8349"),
+        ("fireos6", "", "8888"),
         ("stock", "4315", "4315"),
     ],
 )
@@ -689,6 +689,7 @@ def test_a_rooted_dot_given_factory_reset_reinstalls_from_twrp(
     [
         ("8149", "Fire OS 6574.1 (NS65741/8149)"),
         ("2966", "Fire OS 6.5.4.1 (NS6541/2966)"),
+        ("8349", "Fire OS 6.5.7.5 (NS6575/8349)"),
     ],
 )
 def test_a_rooted_dot_on_an_older_build_installs_the_default_from_twrp(
@@ -700,6 +701,10 @@ def test_a_rooted_dot_on_an_older_build_installs_the_default_from_twrp(
     version: str,
 ) -> None:
     run.target(name="fireos6")
+    asked: list[dict[str, object]] = []
+    monkeypatch.setattr(
+        name="confirm", target=fireos, value=lambda **o: asked.append(o)
+    )
     ran: list[str] = []
     table = {
         route.State.UNLOCKED_BOOTED: route.Stage(
@@ -726,8 +731,10 @@ def test_a_rooted_dot_on_an_older_build_installs_the_default_from_twrp(
     out = said(capsys=capsys)
     assert ran == ["reboot", "install"]
     assert run.prefetched[0] == [route.BOOT_ROOT]
+    assert [ask["force"] for ask in asked] == [False]
+    assert "replaces /system" in str(asked[0]["what"])
     assert (
-        f"runs rooted Fire OS 6 {build}. Rebooting it into TWRP to install 8349 over"
+        f"runs rooted Fire OS 6 {build}. Rebooting it into TWRP to install 8888 over"
         " it" in out
     )
     assert "on an unlocked bootloader" not in out
@@ -735,18 +742,24 @@ def test_a_rooted_dot_on_an_older_build_installs_the_default_from_twrp(
 
 
 @pytest.mark.parametrize(
-    "version", ["Fire OS 6.5.7.5 (NS6575/8349)", "Fire OS 6.5.7.4"]
+    ("device", "version"),
+    [
+        (BISCUIT, "Fire OS 6575.1 (NS65751/8888)"),
+        (BISCUIT, "Fire OS 6.5.7.4"),
+        (DONUT, "Fire OS 6.5.7.5 (NS6575/8349)"),
+        (RADAR, "Fire OS 6.5.7.5 (NS6575/8349)"),
+    ],
 )
 def test_a_rooted_dot_on_the_default_or_an_unknown_build_stays(
-    *, capsys: pytest.CaptureFixture[str], run: Run, version: str
+    *, capsys: pytest.CaptureFixture[str], device: Device, run: Run, version: str
 ) -> None:
-    run.target(name="fireos6")
+    run.target(device=device, name="fireos6")
     run.said["getprop ro.build.version.name"] = version
     run.states = [route.State.UNLOCKED_BOOTED]
     route.root()
     out = said(capsys=capsys)
     assert f"rooted: {version}, with root adb" in out
-    assert "install 8349 over it" not in out
+    assert "over it" not in out
 
 
 def test_a_route_leaves_a_payload_archive_out_of_its_downloads(
@@ -860,6 +873,7 @@ def test_a_run_fetches_its_route_s_downloads_before_the_first_stage(
     assert run.prefetched == [[biscuit.V2_0_1_SOURCE]]
     assert "Keep the Echo Dot (2nd Generation) plugged in" in out
     assert "state: stock-fastboot" in out
+    assert route.SESSION.stock_seen
 
 
 def test_a_run_leaves_one_blank_line_before_the_fastboot_wait(
@@ -869,6 +883,7 @@ def test_a_run_leaves_one_blank_line_before_the_fastboot_wait(
     run.states = [route.State.STOCK_BOOTED, route.State.NONE]
     with pytest.raises(RanOutError):
         route.root()
+    assert not route.SESSION.stock_seen
     out = capsys.readouterr().out
     before, waiting = out.split(sep="Waiting for the Echo Dot (2nd Generation) in")
     assert waiting

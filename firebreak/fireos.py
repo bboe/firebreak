@@ -425,6 +425,25 @@ def confirm_migration() -> None:
     SESSION.migration_confirmed = True
 
 
+def confirm_upgrade(*, build: str, moved: bool = False) -> None:
+    if (
+        moved
+        or SESSION.migration_confirmed
+        or SESSION.stock_seen
+        or SESSION.upgrade_confirmed
+        or not outdated(build=build)
+    ):
+        return
+    confirm(
+        force=SESSION.no_wait,
+        what=f"This {title()} holds Fire OS 6 {build}. firebreak installs"
+        f" Fire OS 6 {ARGUMENTS.target.installs.build} over it in both slots."
+        " That keeps its setup and the rest of /data, but replaces /system, so"
+        " anything added there has to be installed again",
+    )
+    SESSION.upgrade_confirmed = True
+
+
 def erased(*, path: str, wiped: bool) -> None:
     shell = Shell.ZEROED if wiped else Shell.DELETED
     said = adb_shell(command=shell.value.format(ok=ERASED_OK, path=path))
@@ -529,12 +548,14 @@ def install_and_root() -> None:
         else []
     )
     moving = "moving" in said
-    if moving and ("pending" in said or "verified" not in said):
+    moved = moving and ("pending" in said or "verified" not in said)
+    if moved:
         if "pending" in said and not bridged:
             write_bridge_to(slots=(other_slot(slot=active),))
         move_setup(moved="pending" not in said, zip_path=zip_path)
     wiped = not build
     upgraded = not wiped and outdated(build=build)
+    confirm_upgrade(build=build, moved=moved)
     if not reset or not PROGRESS.steps:
         PROGRESS.steps = (
             PROGRESS.step

@@ -35,6 +35,7 @@ from firebreak.fireos import (
     UPDATER,
     adb_key,
     build_number,
+    confirm_upgrade,
     from_fireos5_twrp,
     hide_updater,
     install_steps,
@@ -110,6 +111,7 @@ INSTALLED_FROM = {
     State.UNLOCKED_BOOTED: frozenset({State.UNLOCKED_TWRP}),
 }
 KAMAKIRI_REBOOTS = frozenset({State.UNLOCKED_BOOTED, State.BOOTED})
+LOCKED_FASTBOOTS = frozenset({State.STOCK_FASTBOOT, State.STOCK_FIREOS5_FASTBOOT})
 POWER_CYCLE = 60
 RESTARTS = 5
 STOCK_QUIET = 5 * MINUTE
@@ -505,6 +507,8 @@ def root() -> None:  # ruff: ignore[complex-structure, too-many-branches, too-ma
     upgrading = False
     while True:
         current = state()
+        if current in LOCKED_FASTBOOTS:
+            SESSION.stock_seen = True
         stranded = current == State.STOCK_FASTBOOT and current not in table
         installed = bool(done & INSTALLED_FROM.get(target.goal, frozenset()))
         restored = target.unlock is None and bool(done & TWRPS)
@@ -661,10 +665,10 @@ def root() -> None:  # ruff: ignore[complex-structure, too-many-branches, too-ma
             version = adb_shell(command="getprop ro.build.version.name")
             build = build_number(name=version)
             if not installed and outdated(build=build):
+                confirm_upgrade(build=build)
                 say(
                     text=f"This {title()} runs rooted Fire OS 6 {build}. Rebooting it"
-                    f" into TWRP to install {target.installs.build} over it, keeping"
-                    " its setup."
+                    f" into TWRP to install {target.installs.build} over it."
                 )
                 prefetch(needs=needed(start=State.UNLOCKED_TWRP, table=table))
                 upgrading = True

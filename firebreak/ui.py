@@ -163,7 +163,9 @@ class Session:
     record: list[str] | None = None
     short: bool = False
     shown: Kind | None = None
+    stock_seen: bool = False
     system_lock: threading.Lock = dataclasses.field(default_factory=threading.Lock)
+    upgrade_confirmed: bool = False
     usb_read: tuple[float, list] | None = None
     verified: set[pathlib.Path] = dataclasses.field(default_factory=set)
 
