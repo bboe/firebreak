@@ -271,6 +271,10 @@ def adb_key() -> bytes:
             f" unlock lets only the adb key in it into the {title()}, so nothing"
             " was written."
         )
+    with contextlib.suppress(OSError):
+        named = path.with_suffix(".pub").read_bytes().splitlines()[:1]
+        if named and named[0].split()[:1] == [key.strip()]:
+            return named[0].rstrip() + b"\n"
     return key
 
 

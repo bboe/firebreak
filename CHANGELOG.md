@@ -2,6 +2,14 @@
 
 This project adheres to [Semantic Versioning](https://semver.org).
 
+## Unreleased
+
+### Changed
+
+- `unlock` puts the `user@host` name from `~/.android/adbkey.pub` back into the
+  Echo's `/adb_keys` when that file holds the same key as `adbkey`. Since 1.6.0
+  the run derived the key from `adbkey` and wrote it without a name.
+
 ## 1.7.0 - 2026-12-02
 
 ### Added

@@ -1674,6 +1674,24 @@ def test_the_adb_key_is_derived_from_the_private_key_in_the_home_folder(
     assert fireos.adb_key() == ADB_KEY
 
 
+@pytest.mark.parametrize("ending", [b"\n", b"\r\n"])
+def test_the_adb_key_keeps_the_name_of_a_matching_adbkey_pub(
+    *, ending: bytes, tmp_path: pathlib.Path
+) -> None:
+    (tmp_path / "adbkey.pub").write_bytes(
+        data=ADB_KEY.strip() + b" firebreak@host" + ending + b"QAAAAother other@host\n"
+    )
+    assert fireos.adb_key() == ADB_KEY.strip() + b" firebreak@host\n"
+
+
+@pytest.mark.parametrize("named", [b"", b"\n", b"QAAAAstale\n"])
+def test_the_adb_key_stays_bare_beside_an_adbkey_pub_without_it(
+    *, named: bytes, tmp_path: pathlib.Path
+) -> None:
+    (tmp_path / "adbkey.pub").write_bytes(data=named + ADB_KEY)
+    assert fireos.adb_key() == ADB_KEY
+
+
 @pytest.mark.parametrize("verified", [True, False])
 @pytest.mark.usefixtures("pushed")
 def test_the_bboe_twrp_replaces_v1_1_0_s(

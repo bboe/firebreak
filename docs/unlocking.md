@@ -1815,16 +1815,23 @@ unlock's, not the stock bytes.
   server signs with. adb 1.0.41 reads only `$HOME`, or the Windows profile,
   not `ANDROID_USER_HOME` or `ANDROID_SDK_HOME`. With no key yet, the run
   starts the adb server, which writes one.
-- The run derives the public key from `adbkey` and does not read
+- The run derives the public key from `adbkey` and does not take it from
   `adbkey.pub`. adb 28.0.3, which Touch Portal ships, writes `adbkey` and no
-  `adbkey.pub`: measured on Windows 11, 2026-11-27, where adb 36.0.1 wrote
-  both. And an `adbkey.pub` left beside another computer's `adbkey` names a
-  key the server does not sign with, so a Dot locked to it would answer
-  `unauthorized`. The derived key is adb's own format: on a test key in the
-  PKCS#8 form adb writes, adb 28.0.3's as well, it matched `adb pubkey` byte
-  for byte. A key in any other form stops the run before it writes. Only the
-  base64 goes into `/adb_keys`; adbd reads a line up to its first space, so
-  `adb pubkey`'s `user@host` comment is left off.
+  `adbkey.pub`: measured on Windows 11, 2026-11-27, where adb 36.0.1 wrote both.
+  And an `adbkey.pub` left beside another computer's `adbkey` names a key the
+  server does not sign with, so a Dot locked to it would answer `unauthorized`.
+  The derived key is adb's own format: on a test key in the PKCS#8 form adb
+  writes, adb 28.0.3's as well, it matched `adb pubkey` byte for byte. A key in
+  any other form stops the run before it writes. When the first line of
+  `adbkey.pub` holds the derived key, that line goes into `/adb_keys` whole,
+  with its `user@host` comment, so the Echo names the computer it is locked to.
+  adbd reads a line up to its first space, so the comment does not change which
+  key gets in. Any other `adbkey.pub` is ignored, and only the base64 goes in.
+  From 1.2.0 to 1.5.x the run wrote `adbkey.pub` whole on every route, so the
+  2026-11-11 readings on Fire OS 5 and on a donut were of a named line. Measured
+  on two biscuits on 8888, 2026-12-06, each from TWRP on Linux: the run wrote
+  the named line, `ro.adb.secure` read 1, and the computer's adb got a shell
+  after the reboot.
 - TWRP's adbd is not locked, so another computer gets in through the gesture
   and TWRP, and its install replaces the key.
 - Measured on a donut, 2026-11-11, on 8349 and on 1895: `ro.adb.secure` 1,
