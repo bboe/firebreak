@@ -401,11 +401,11 @@ Read as biscuit's are, and from `report` on 2026-10-28.
 ## crown
 
 The Echo Show 8 (1st Generation), whose OTAs give `ro.product.model` as
-`AEOCW`. Read in October 2026, and on 2026-11-24 for 8150, 8151, 8848 and
-8851, from all 23 OTAs ftvdb lists: Fire OS 6 6074 to 8851. Their
-`ro.build.version.name` runs from Fire OS 6.5.7.0 to Fire OS 6575.1: 8146 to
-8151 name themselves 6574.1, as biscuit's 8146 also does, and 8848 and 8851
-name 6575.1.
+`AEOCW`. Read in October 2026, on 2026-11-24 for 8150, 8151, 8848 and 8851,
+and on 2026-12-07 for 8890 and 8892, from all 25 OTAs ftvdb lists: Fire OS 6
+6074 to 8892. Their `ro.build.version.name` runs from Fire OS 6.5.7.0 to Fire
+OS 6575.1: 8146 to 8151 name themselves 6574.1, as biscuit's 8146 also does,
+and 8848 to 8892 name 6575.1.
 Crown's build numbers are its own: its 6208, 6436, 8146 and 8149 are not
 biscuit's or radar's builds of those numbers.
 [unlocking.md](unlocking.md#echo-show-8-1st-generation) says why no route
@@ -415,18 +415,19 @@ reaches it.
 
 | ships in | `lk_build_desc` | `pl_build_desc` | TEE | anti-rollback PL, TEE, LK | fastbrick image |
 | --- | --- | --- | --- | --- | --- |
-| Fire OS 6 8848 and 8851 | `fbacd25-20260415_110052` | `8d92e82-20260415_110052` | [2](#tee-images-2) | 0x0001, 0x0102, 0x0001 | `fastbrick.img` |
+| Fire OS 6 8848 to 8892 | `fbacd25-20260415_110052` | `8d92e82-20260415_110052` | [2](#tee-images-2) | 0x0001, 0x0102, 0x0001 | `fastbrick.img` |
 | Fire OS 6 6074 to 8151 | `44072a3-20240709_164449` | `79a3b50-20231019_080950` | [1](#tee-images-2) | 0x0001, 0x0102, 0x0001 | `fastbrick.img` |
 
 - **Fire OS 6575.1 brings crown's second bootloader set.** The 21 builds from
-  6074 to 8151 ship one LK and one TEE; 8848 and 8851 ship another of each,
+  6074 to 8151 ship one LK and one TEE; 8848 to 8892 ship another of each,
   and a new preloader, all three built on 2026-04-15. The anti-rollback
   versions do not move: the new TEE is 0x0102, as the old one is.
-- **Crown keeps that set in 8851, where checkers and cronos go back.** Both
-  of those ship 8848's 2026-04-15 LK and TEE in 8848 alone and revert to the
-  older pair in 8851, so a build number does not order their bootloaders.
-  Crown's 8851 is byte-identical to its 8848 in both images, read from the
-  OTA, so the caveat those two carry does not apply here.
+- **Crown keeps that set from 8851 on, where checkers and cronos go back.**
+  Both of those ship 8848's 2026-04-15 LK and TEE in 8848 alone and revert to
+  the older pair from 8851 on, so a build number does not order their
+  bootloaders. Crown's 8851, 8890 and 8892 are byte-identical to its 8848 in
+  both images, read from the OTA, so the caveat those two carry does not apply
+  here.
 - Within one preloader commit the images differ only in boot0's GPT, as on
   biscuit: 87 bytes, all between offsets 1031696 and 1048155. Across the
   commits they differ in 254165 bytes from offset 4128 on, so 8848 carries new
@@ -471,7 +472,7 @@ read as biscuit's are.
 
 - Every crown OTA is a block OTA. As on biscuit, a crown that Amazon's updater
   installed matches its `/system` hash only if its eMMC reads erased blocks as
-  zeros. Amazon's updater erases and does not write 115,258 to 132,373 of the
+  zeros. Amazon's updater erases and does not write 106,791 to 132,373 of the
   794,368 blocks, depending on the build.
 - Every build has its own boot, `/system` and preloader hash. `/system` is
   3,253,731,328 bytes in every build.
@@ -1198,36 +1199,37 @@ read as biscuit's are.
 
 ## checkers
 
-The Echo Show 5 (1st Generation) of 2019, model `AEOCH`. Read on 2026-11-23
-from all 23 OTAs ftvdb lists: Fire OS 6 2264, 6086, 6190, 6200, 6206, 6208,
-6225, 6436, 6451, 6558, 6567, 7575, 7577, 7595, 7630, 7632, 7636, 8146, 8149,
-8150, 8151, 8848 and 8851. ftvdb has no other checkers OTA, and none is Fire
-OS 5. No kit here unlocks it, and no route reaches it.
+The Echo Show 5 (1st Generation) of 2019, model `AEOCH`. Read on 2026-11-23,
+and on 2026-12-07 for 8890 and 8892, from all 25 OTAs ftvdb lists: Fire OS 6
+2264, 6086, 6190, 6200, 6206, 6208, 6225, 6436, 6451, 6558, 6567, 7575, 7577,
+7595, 7630, 7632, 7636, 8146, 8149, 8150, 8151, 8848, 8851, 8890 and 8892.
+ftvdb has no other checkers OTA, and none is Fire OS 5. No kit here unlocks
+it, and no route reaches it.
 
 ### Builds
 
 | ships in | `lk_build_desc` | `pl_build_desc` | TEE | anti-rollback PL, TEE, LK |
 | --- | --- | --- | --- | --- |
 | Fire OS 6 8848 | `fbacd25-20260415_104418` | `8d92e82-20260415_104418` | [3](#tee-images-15) | 0x0001, 0x0103, 0x0001 |
-| Fire OS 6 6086 to 8851, except 8848 | `44072a3-20240709_170103` | `79a3b50-20231019_082513` | [2](#tee-images-15) | 0x0001, 0x0103, 0x0001 |
+| Fire OS 6 6086 to 8892, except 8848 | `44072a3-20240709_170103` | `79a3b50-20231019_082513` | [2](#tee-images-15) | 0x0001, 0x0103, 0x0001 |
 | Fire OS 6 2264 | `cd178e6-20190703_190118` | `d14f08f-20190512_232119` | [1](#tee-images-15) | 0x0001, 0x0102, 0x0001 |
 
 - checkers is the second screen here, after crown. Its OTAs are block
   OTAs, read exactly as biscuit's are: `boot.img`, `images/lk.bin`,
   `images/preloader.img`, `images/tz.img` and `system.new.dat`, so 5 rows a
   build.
-- **8848 carries a newer bootloader than 8851.** Both are Fire OS 6575.1, and
-  8848's LK and preloader are built on 2026-04-15 where 8851 ships the LK of
-  2024-07-09. So a build number does not order the bootloaders, as it does not
-  on cannoli.
+- **8848 carries a newer bootloader than 8851, 8890 and 8892.** All four are
+  Fire OS 6575.1, and 8848's LK and preloader are built on 2026-04-15 where
+  the other three ship the LK of 2024-07-09. So a build number does not order
+  the bootloaders, as it does not on cannoli.
 - 8848's LK and preloader carry one timestamp, `20260415_104418`, under two
   commits, as cronos' 8848 row and biscuit's 5.5.5.4 row do. No other row here
   pairs its two that way.
 - The TEE version rises from 0x0102 to 0x0103 between 2264 and 6086. The PL
   and LK versions are 0x0001 in every build.
 - The preloaders of one row differ between builds only in boot0's GPT, as on
-  biscuit, so each of the 23 builds has a preloader hash of its own.
-- 3 LKs, 3 TEEs and 23 preloaders cover the 23 builds, 75 distinct images in
+  biscuit, so each of the 25 builds has a preloader hash of its own.
+- 3 LKs, 3 TEEs and 25 preloaders cover the 25 builds, 81 distinct images in
   all. `/system` is 3253731328 bytes in every build, the size crown's is.
 
 ### TEE images
@@ -1500,18 +1502,18 @@ has the sha256 of the 6 partitions the OTA writes, read as biscuit's are.
 
 ## cronos
 
-The Echo Show 5 (2nd Generation) of 2021, model `AEOCN`. Read on 2026-11-23
-from all 17 OTAs ftvdb lists: Fire OS 6 5411, 6208, 6225, 6426, 6436, 6451,
-6567, 7577, 7595, 7632, 7636, 8146, 8149, 8150, 8151, 8848 and 8851. ftvdb has
-no other cronos OTA, and none is Fire OS 5. No kit here unlocks it, and no
-route reaches it.
+The Echo Show 5 (2nd Generation) of 2021, model `AEOCN`. Read on 2026-11-23,
+and on 2026-12-07 for 8890 and 8892, from all 19 OTAs ftvdb lists: Fire OS 6
+5411, 6208, 6225, 6426, 6436, 6451, 6567, 7577, 7595, 7632, 7636, 8146, 8149,
+8150, 8151, 8848, 8851, 8890 and 8892. ftvdb has no other cronos OTA, and
+none is Fire OS 5. No kit here unlocks it, and no route reaches it.
 
 ### Builds
 
 | ships in | `lk_build_desc` | `pl_build_desc` | TEE | anti-rollback PL, TEE, LK |
 | --- | --- | --- | --- | --- |
 | Fire OS 6 8848 | `fbacd25-20260415_111709` | `8d92e82-20260415_111709` | [2](#tee-images-22) | `<not found>`, 0x0104, 0x0103 |
-| Fire OS 6 6208 to 8851, except 8848 | `44072a3-20240709_162755` | `79a3b50-20231019_075356` | [1](#tee-images-22) | `<not found>`, 0x0104, 0x0103 |
+| Fire OS 6 6208 to 8892, except 8848 | `44072a3-20240709_162755` | `79a3b50-20231019_075356` | [1](#tee-images-22) | `<not found>`, 0x0104, 0x0103 |
 | Fire OS 6 5411 | `3c87b1c-20220128_013456` | `79a3b50-20231019_075356` | [1](#tee-images-22) | `<not found>`, 0x0104, 0x0103 |
 
 - cronos is checkers' successor and ships the same block OTAs, read as
@@ -1519,19 +1521,19 @@ route reaches it.
 - **Its anti-rollback versions are the highest here.** The TEE reports 0x0104
   where no other device passes 0x0103, and the LK reports 0x0103 where every
   other device that publishes an LK version reports 0x0001. Both hold in all
-  17 builds.
+  19 builds.
 - Its PL version is not read: the `[ANTI-ROLLBACK] Updating PL version` string
   is in no cronos preloader, so the column says `<not found>` though the OTA
   is a block OTA and carries `images/preloader.img` whole.
 - **8848 again carries the newer bootloader**, as on checkers: an LK and a
-  preloader of 2026-04-15 against the 2024-07-09 LK that 8851 ships, with one
-  timestamp under two commits. checkers builds its pair 32 minutes earlier
-  than cronos builds its own.
+  preloader of 2026-04-15 against the 2024-07-09 LK that 8851 to 8892 ship,
+  with one timestamp under two commits. checkers builds its pair 32 minutes
+  earlier than cronos builds its own.
 - checkers, cronos and crown share the preloader commit `79a3b50` and the LK
   commit `44072a3`, and no image. All three build that LK in one sitting on
   2024-07-09: cronos at 16:27:55, crown at 16:44:49, checkers at 17:01:03.
   checkers and cronos also share `fbacd25`.
-- 3 LKs, 2 TEEs and 17 preloaders cover the 17 builds, 56 distinct images in
+- 3 LKs, 2 TEEs and 19 preloaders cover the 19 builds, 62 distinct images in
   all. `/system` is 3253731328 bytes in every build, the size crown's and
   checkers' are, and `boot` takes two sizes.
 

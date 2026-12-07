@@ -4,6 +4,11 @@ This project adheres to [Semantic Versioning](https://semver.org).
 
 ## Unreleased
 
+### Added
+
+- `docs/devices.md` covers Fire OS 6575.1 builds 8890 and 8892 for crown,
+  checkers and cronos. Each ships 8851's LK and TEE.
+
 ### Changed
 
 - `unlock` puts the `user@host` name from `~/.android/adbkey.pub` back into the
