@@ -96,7 +96,8 @@ nothing to that number on 2026-11-11, but `otad` still runs and the hosts file
 blocks nothing.
 
 On a Fire OS 6 build older than the default, 8888 on an Echo Dot (2nd
-Generation) and 8349 on the others, run a plain `unlock`. It downloads the
+Generation) or an Echo (2nd Generation) and 8349 on an Echo Dot (3rd
+Generation), run a plain `unlock`. It downloads the
 default, reboots the Echo into TWRP and installs it over the old build. It
 adds what is missing, and the Echo keeps its setup. The install replaces
 `/system`, so the run asks first; anything added there has to be installed

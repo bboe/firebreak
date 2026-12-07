@@ -1653,7 +1653,7 @@ unlock's, not the stock bytes.
 | target | ends in | stops at |
 | --- | --- | --- |
 | `unlock fireos5` | amonet v1.1.0, TWRP 3.7.0_9-bboe2, rooted Fire OS 5.5.5.4 | amonet-fireos5-bboe-booted |
-| `unlock fireos6 [--factory-reset]`, the default | amonet v2.0.1's TWRP, `boot-root.zip` on the Fire OS 6 installed; with `--factory-reset`, or no Fire OS 6 installed, on the default build in both slots: 8888 on a biscuit, 8349 on a radar or a donut | unlocked-booted |
+| `unlock fireos6 [--factory-reset]`, the default | amonet v2.0.1's TWRP, `boot-root.zip` on the Fire OS 6 installed; with `--factory-reset`, or no Fire OS 6 installed, on the default build in both slots: 8888 on a biscuit or a radar, 8349 on a donut | unlocked-booted |
 | `stock [BUILD]` | Amazon's Fire OS 6 `BUILD`, the default build when left out, the whole Echo erased | stock-booted |
 
 - Each poll picks the stage for the state found and the target, so a run
@@ -2161,7 +2161,7 @@ recovery, amonet v1.1.0's fastboot gets amonet v1.1.0's TWRP, Fire OS 5's
 locked fastboot gets the fastbrick, and in any TWRP the restore runs.
 
 - Only `stock` takes a `BUILD`, and without one it installs the default:
-  8888 on a biscuit, 8349 on a radar or a donut. The run
+  8888 on a biscuit or a radar, 8349 on a donut. The run
   downloads the build before it touches the Echo.
 - `stock` takes every OTA ftvdb lists for the device, so an Echo can go back to
   whatever it ran before. A build is **verified** on a device once it has been
@@ -2188,7 +2188,7 @@ locked fastboot gets the fastbrick, and in any TWRP the restore runs.
   until 2.0, with a warning.
 - Each device has its own builds. biscuit's and radar's OTAs share build
   numbers but not firmware, so the run picks the build only after it knows
-  the device. radar has 22, and 8349, Fire OS 6.5.7.5, is what both of its
+  the device. radar has 22, and 8888, Fire OS 6575.1, is what both of its
   targets install when no build is named.
 - Before it writes anything, the restore checks that the OTA's
   `ro.product.device`, without `_puffin`, names the device. A wrong entry in
@@ -3074,8 +3074,8 @@ was tried, and the preloader refuses it.
   its data, as 8149 got 8349. biscuit 8888's LK and TEE are 8349's, so the
   chain the unlock writes does not change. Before the change, `boot-root.zip`
   had rooted 8888 in place on a biscuit on 2026-11-26, and the run's update
-  block and adb lock read back on it. radar and donut stay on 8349 until their
-  own upgrades are measured.
+  block and adb lock read back on it. radar took 8888 as its target after its
+  own upgrade was measured, and donut stays on 8349 until its own is.
 - Measured on 2026-12-06 on four registered biscuits on rooted 8349: a plain
   `unlock` installed 8888 over each in 6 steps, 4 min 40 s on the first, and
   each kept its `map.db` registration and saved Wi-Fi. The one with its Wi-Fi
@@ -3130,6 +3130,22 @@ That is the part that matters for `stock`: a radar restore clears boot0 at step
 2 of 17 and writes the preloader back at step 16, and a failure in that window
 leaves the Echo startable only from its bootrom, which is reachable over USB.
 Recovery does not mean opening the Echo.
+
+#### Fire OS 6 8888, its target
+
+- radar's target is 8888, the newest build Amazon offers it; it was 8349
+  until then. So a rooted 8349 radar now counts as older and gets 8888 over
+  its data, as the biscuit does. The run asks before that install as it does
+  on a biscuit. Before the change, `stock 8888` and an unlock in place had run
+  on a radar on 2026-12-02.
+- Measured on 2026-12-07 on a registered radar on rooted 8349, started in
+  TWRP: a plain `unlock --force` installed 8888 over it in 5 steps, 3 min
+  32 s, and it kept its registration and both saved Wi-Fi networks. A second
+  registered radar went from rooted 8149 to rooted 8888 the same day from
+  rooted Fire OS, with a plain `unlock` that asked first and went on after
+  `yes`. A third, registered, went from rooted 6436 to rooted 8888 the same
+  day from TWRP with `unlock --force`, in 5 steps, 4 min 11 s. On each, what
+  had been added to `/system` had to be installed again.
 
 #### Its restore
 

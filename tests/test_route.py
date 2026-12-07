@@ -688,22 +688,25 @@ def test_a_rooted_dot_given_factory_reset_reinstalls_from_twrp(
 
 
 @pytest.mark.parametrize(
-    ("build", "version"),
+    ("device", "version"),
     [
-        ("8149", "Fire OS 6574.1 (NS65741/8149)"),
-        ("2966", "Fire OS 6.5.4.1 (NS6541/2966)"),
-        ("8349", "Fire OS 6.5.7.5 (NS6575/8349)"),
+        (BISCUIT, "Fire OS 6574.1 (NS65741/8149)"),
+        (BISCUIT, "Fire OS 6.5.4.1 (NS6541/2966)"),
+        (BISCUIT, "Fire OS 6.5.7.5 (NS6575/8349)"),
+        (RADAR, "Fire OS 6.5.7.2 (NS6572/6436)"),
+        (RADAR, "Fire OS 6.5.7.5 (NS6575/8349)"),
     ],
 )
 def test_a_rooted_dot_on_an_older_build_installs_the_default_from_twrp(
     *,
-    build: str,
     capsys: pytest.CaptureFixture[str],
+    device: Device,
     monkeypatch: pytest.MonkeyPatch,
     run: Run,
     version: str,
 ) -> None:
-    run.target(name="fireos6")
+    run.target(device=device, name="fireos6")
+    build = version.rpartition("/")[2].rstrip(")")
     asked: list[dict[str, object]] = []
     monkeypatch.setattr(
         name="confirm", target=fireos, value=lambda **o: asked.append(o)
@@ -750,7 +753,7 @@ def test_a_rooted_dot_on_an_older_build_installs_the_default_from_twrp(
         (BISCUIT, "Fire OS 6575.1 (NS65751/8888)"),
         (BISCUIT, "Fire OS 6.5.7.4"),
         (DONUT, "Fire OS 6.5.7.5 (NS6575/8349)"),
-        (RADAR, "Fire OS 6.5.7.5 (NS6575/8349)"),
+        (RADAR, "Fire OS 6575.1 (NS65751/8888)"),
     ],
 )
 def test_a_rooted_dot_on_the_default_or_an_unknown_build_stays(

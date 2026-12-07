@@ -121,7 +121,7 @@ BUILDS = {
         verified=True,
     ),
 }
-DEFAULT_BUILD = "8349"
+DEFAULT_BUILD = "8888"
 
 
 RADAR = dataclasses.replace(

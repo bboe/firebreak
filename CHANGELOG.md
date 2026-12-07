@@ -15,12 +15,12 @@ This project adheres to [Semantic Versioning](https://semver.org).
 ### Changed
 
 - Fire OS 6575.1 build 8888, the newest build Amazon offers, is the default on
-  the Echo Dot (2nd Generation), in place of 8349. `stock` without a build
-  writes it, `unlock --factory-reset` installs it, and a plain `unlock` installs
-  it over an older Fire OS 6, 8349 included, keeping the Dot's setup. That
-  install replaces `/system`, so anything added there since, such as overdub's
-  boot hook, has to be installed again. The Echo (2nd Generation) and the Echo
-  Dot (3rd Generation) stay on 8349.
+  the Echo Dot (2nd Generation) and the Echo (2nd Generation), in place of 8349.
+  `stock` without a build writes it, `unlock --factory-reset` installs it, and a
+  plain `unlock` installs it over an older Fire OS 6, 8349 included, keeping the
+  Echo's setup. That install replaces `/system`, so anything added there since,
+  such as overdub's boot hook, has to be installed again. The Echo Dot (3rd
+  Generation) stays on 8349.
 - Before `unlock` installs Fire OS 6 over an older rooted build, it says that
   the install replaces `/system` and asks to continue. `--force` skips the
   question. A run that unlocks an Echo from its locked fastboot does not ask.

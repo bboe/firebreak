@@ -105,7 +105,7 @@ def test_a_radar_backup_restores_onto_the_echo_it_came_from(
             "radar",
             "fastboot",
             ["unlock"],
-            ("is rooted: Fire OS 6",),
+            ("installing Fire OS 6 8888, second slot", "is rooted: Fire OS 6"),
             id="radar-unlock",
             marks=pytest.mark.radar,
         ),
@@ -199,7 +199,7 @@ def test_an_unlock_after_a_stock_write_takes_the_new_lks_fastbrick(
             marks=pytest.mark.biscuit,
         ),
         pytest.param(
-            "radar", "6436", "8349", id="radar-6436-unlock", marks=pytest.mark.radar
+            "radar", "6436", "8888", id="radar-6436-unlock", marks=pytest.mark.radar
         ),
     ],
 )
