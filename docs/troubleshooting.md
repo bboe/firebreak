@@ -15,6 +15,13 @@
   a port that cannot power it. Where the run says boot0 may hold no
   preloader, run firebreak again first. If it fails the same way, unplug the
   Echo, run firebreak again, and plug it into another port.
+- A run that stops at `waiting for TWRP` after the fastbrick, with the Echo's
+  ring green, has been a USB path that loses fastboot's replies. The Echo was
+  back in its stock fastboot, and `fastboot getvar all` there stopped partway
+  with `Status read failed (Protocol error)`. Reported 2026-12-07 on a desktop
+  whose ports all sat behind hubs on its mainboard; the same Echo unlocked
+  from a notebook. Try another cable, a port on the computer itself, or
+  another computer.
 - A `/system` write that keeps failing with `failed to read copy response: EOF`
   can mean a poor USB connection. Unplug both ends of the cable, plug them back
   in firmly, and try another cable if it fails again.

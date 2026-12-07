@@ -371,7 +371,10 @@ def test_a_dot_that_stays_dark_after_boot_root_asks_for_a_power_cycle(
     run.tick = route.POWER_CYCLE
     with pytest.raises(RanOutError):
         route.root()
-    assert "Unplug its power cable, then plug it back in" in said(capsys=capsys)
+    assert (
+        "Unplug its power cable, then plug it back in without holding any button"
+        in said(capsys=capsys)
+    )
 
 
 @pytest.mark.parametrize(

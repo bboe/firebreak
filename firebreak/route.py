@@ -409,8 +409,8 @@ def password_first(*, device: Device) -> None:
 def power_cycle() -> str:
     return (
         f"This {title()} has shown nothing on USB since boot-root ran. Unplug"
-        " its power cable, then plug it back in. The run continues by itself once"
-        " adb comes back."
+        " its power cable, then plug it back in without holding any button. The"
+        " run continues by itself once adb comes back."
     )
 
 

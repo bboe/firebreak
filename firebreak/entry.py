@@ -384,10 +384,10 @@ def parked(*, live: Client) -> None:
 def power_cycle() -> None:
     raise FatalError(
         message=f"the {known()} waits in its bootrom, and nothing here restarts"
-        " it from there. Unplug it and plug it back in, which starts the"
-        " firmware boot0 holds. Nothing was written. An Echo whose boot0 a run"
-        " erased starts its bootrom again, and `firebreak unlock` or"
-        " `firebreak stock` writes a chain through it."
+        " it from there. Unplug it and plug it back in without holding any"
+        " button, which starts the firmware boot0 holds. Nothing was written."
+        " An Echo whose boot0 a run erased starts its bootrom again, and"
+        " `firebreak unlock` or `firebreak stock` writes a chain through it."
     )
 
 

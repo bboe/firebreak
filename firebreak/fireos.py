@@ -769,8 +769,8 @@ def reboot_rooted() -> None:
             return
     raise FatalError(
         message=f"the {title()} did not take `adb reboot`. boot-root.zip is installed,"
-        f" so unplug the {title()}'s power and plug it back in to start rooted"
-        " Fire OS 6."
+        f" so unplug the {title()}'s power and plug it back in without holding"
+        " any button to start rooted Fire OS 6."
     )
 
 

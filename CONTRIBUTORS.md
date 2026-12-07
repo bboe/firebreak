@@ -27,6 +27,9 @@ These people reported, tested or changed firebreak. The README's
   ([#250](https://github.com/bboe/firebreak/pull/250)).
 - [mbaryol](https://github.com/mbaryol) reported the missing fastboot driver
   on Windows ([#72](https://github.com/bboe/firebreak/issues/72)).
+- momro reported a radar run that stopped at `waiting for TWRP` on a USB path
+  that lost fastboot's replies, and asked whether a power cycle needs a
+  button held.
 - [Peter Petrov](https://github.com/dilirity) proposed the Homebrew uv formula
   ([#187](https://github.com/bboe/firebreak/pull/187)).
 - [Wil Bowes](https://github.com/wilbowes) reported that Homebrew has no uv

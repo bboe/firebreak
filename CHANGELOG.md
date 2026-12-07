@@ -6,6 +6,9 @@ This project adheres to [Semantic Versioning](https://semver.org).
 
 ### Added
 
+- `docs/troubleshooting.md` covers a run that stops at `waiting for TWRP`
+  after the fastbrick because fastboot's replies get lost on the way, as
+  `fastboot getvar all` shows. momro reported it.
 - `docs/devices.md` covers Fire OS 6575.1 builds 8890 and 8892 for crown,
   checkers and cronos. Each ships 8851's LK and TEE.
 
@@ -24,6 +27,10 @@ This project adheres to [Semantic Versioning](https://semver.org).
 - `unlock` puts the `user@host` name from `~/.android/adbkey.pub` back into the
   Echo's `/adb_keys` when that file holds the same key as `adbkey`. Since 1.6.0
   the run derived the key from `adbkey` and wrote it without a name.
+- The run's hint to unplug an Echo that stays silent after boot-root, the
+  error for one that ignores `adb reboot` after it, and the error for an Echo
+  left in its bootrom say to plug it back in without holding any button.
+  momro asked.
 
 ## 1.7.0 - 2026-12-02
 
