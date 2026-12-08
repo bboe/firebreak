@@ -1044,8 +1044,9 @@ def test_fire_os_6_4315_with_a_setup_still_to_move_writes_the_other_slot_first(
 def test_fire_os_6_4315_with_no_setup_to_move_upgrades_at_once(
     *, adb: FakeAdb, migration: dict[str, list[object]]
 ) -> None:
+    name = "Fire OS 6.5.5.5 (NS6555/4315)"
     adb.answers["build-ok"] = [
-        "mount-ok\nro.build.version.name=Fire OS 6.5.5.5 (NS6555/4315)\nbuild-ok"
+        f"mount-ok\nro.build.version.name={name}\nrooted-slot\nbuild-ok"
     ]
     adb.answers["echo pending"] = ["mounted\nmoving\nverified\nstaged-ok"]
     adb.answers["bcbtool get_active"] = [
@@ -1136,6 +1137,29 @@ def test_fire_os_6_goes_into_both_slots_then_boot_root(
     assert adb.asked[-1] == ["adb", "reboot"]
 
 
+@pytest.mark.usefixtures("fireos6")
+def test_fire_os_6_installs_over_an_older_build_never_rooted_without_asking(
+    *, adb: FakeAdb, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(name="factory_reset", target=fireos.ARGUMENTS, value=False)
+    asked: list[dict[str, object]] = []
+    monkeypatch.setattr(
+        name="confirm", target=fireos, value=lambda **o: asked.append(o)
+    )
+    adb.answers["bcbtool get_active"] = [
+        f"0\n{slot}\nslot-ok" for slot in ("a", "a", "b", "b", "a")
+    ]
+    adb.answers["build-ok"] = [
+        "mount-ok\nro.build.version.name=Fire OS 6.5.7.5 (NS6575/8349)\nbuild-ok"
+    ]
+    fireos.stage_install_fireos6()
+    assert len(adb.commands(holding="twrp install /sdcard/update.zip")) == 2
+    read = adb.commands(holding="build-ok")[0]
+    assert "$m/adb_keys" in read
+    assert "$m/system/etc/hosts $m/etc/hosts" in read
+    assert asked == []
+
+
 @pytest.mark.parametrize(
     ("listed", "name"),
     [
@@ -1162,7 +1186,9 @@ def test_fire_os_6_installs_the_default_over_an_older_build_and_keeps_data(
     adb.answers["bcbtool get_active"] = [
         f"0\n{slot}\nslot-ok" for slot in ("a", "a", "b", "b", "a")
     ]
-    adb.answers["build-ok"] = [f"mount-ok\nro.build.version.name={name}\nbuild-ok"]
+    adb.answers["build-ok"] = [
+        f"mount-ok\nro.build.version.name={name}\nrooted-slot\nbuild-ok"
+    ]
     fireos.stage_install_fireos6()
     assert [remote for _, remote in pushed][0::2] == [
         "/sdcard/update.zip",

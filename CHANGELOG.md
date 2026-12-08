@@ -15,15 +15,18 @@ This project adheres to [Semantic Versioning](https://semver.org).
 ### Changed
 
 - Fire OS 6575.1 build 8888, the newest build Amazon offers, is the default on
-  the Echo Dot (2nd Generation) and the Echo (2nd Generation), in place of 8349.
-  `stock` without a build writes it, `unlock --factory-reset` installs it, and a
-  plain `unlock` installs it over an older Fire OS 6, 8349 included, keeping the
-  Echo's setup. That install replaces `/system`, so anything added there since,
-  such as overdub's boot hook, has to be installed again. The Echo Dot (3rd
-  Generation) stays on 8349.
+  the Echo Dot (2nd Generation), the Echo (2nd Generation) and the Echo Dot (3rd
+  Generation), in place of 8349. `stock` without a build writes it, `unlock
+  --factory-reset` installs it, and a plain `unlock` installs it over an older
+  Fire OS 6, 8349 included, keeping the Echo's setup. That install replaces
+  `/system`, so anything added there since, such as overdub's boot hook, has to
+  be installed again.
 - Before `unlock` installs Fire OS 6 over an older rooted build, it says that
   the install replaces `/system` and asks to continue. `--force` skips the
-  question. A run that unlocks an Echo from its locked fastboot does not ask.
+  question. It does not ask when the installed build was never rooted by
+  firebreak 1.1.0 or later, such as on a stock Echo Dot (3rd Generation) just
+  unlocked through its bootrom, or when the run unlocked the Echo from its
+  locked fastboot.
 - `unlock` puts the `user@host` name from `~/.android/adbkey.pub` back into the
   Echo's `/adb_keys` when that file holds the same key as `adbkey`. Since 1.6.0
   the run derived the key from `adbkey` and wrote it without a name.
@@ -31,6 +34,17 @@ This project adheres to [Semantic Versioning](https://semver.org).
   error for one that ignores `adb reboot` after it, and the error for an Echo
   left in its bootrom say to plug it back in without holding any button.
   momro asked.
+
+### Fixed
+
+- An Echo Dot (3rd Generation) held into its bootrom no longer waits for the
+  Fire OS download first. With the OTA not yet downloaded, the bootrom's
+  watchdog could restart it into stock before the unlock reached it. The OTA
+  now downloads once TWRP is up, and `Finishing the downloads.` shows only
+  when a step waits for one.
+- After `unlock` installs Fire OS 6 over an older rooted build, the last
+  step ends with its mark before the run says the Echo is rooted. In a terminal
+  its spinner went on drawing until the run exited.
 
 ## 1.7.0 - 2026-12-02
 

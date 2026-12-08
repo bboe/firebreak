@@ -111,6 +111,7 @@ INSTALLED_FROM = {
     State.UNLOCKED_BOOTED: frozenset({State.UNLOCKED_TWRP}),
 }
 KAMAKIRI_REBOOTS = frozenset({State.UNLOCKED_BOOTED, State.BOOTED})
+KAMAKIRI_TIMED = frozenset({State.BOOTROM, State.UNLOCKED_FASTBOOT})
 LOCKED_FASTBOOTS = frozenset({State.STOCK_FASTBOOT, State.STOCK_FIREOS5_FASTBOOT})
 POWER_CYCLE = 60
 RESTARTS = 5
@@ -431,9 +432,17 @@ DOWNLOADER = threading.Thread(daemon=True, target=predownload)
 
 
 def prefetch(*, needs: Iterable[Need]) -> None:
-    if DOWNLOADER.is_alive() and threading.current_thread() is threading.main_thread():
-        show(text="Finishing the downloads.")
+    waiting = (
+        DOWNLOADER.is_alive() and threading.current_thread() is threading.main_thread()
+    )
     for need in sorted(needs, key=lambda need: not in_browser(need=need)):
+        if (
+            waiting
+            and isinstance(need, Download)
+            and lock_for(key=need.directory or need).locked()
+        ):
+            show(text="Finishing the downloads.")
+            waiting = False
         if not isinstance(need, Download):
             need()
         elif need.directory:
@@ -674,6 +683,7 @@ def root() -> None:  # ruff: ignore[complex-structure, too-many-branches, too-ma
                 upgrading = True
                 seen = None
                 continue
+            PROGRESS.end()
             warn(text=f"The {title()} is rooted: {version}, with root adb{locked()}.")
             if done:
                 credit_note(target=target)
@@ -838,7 +848,7 @@ def root() -> None:  # ruff: ignore[complex-structure, too-many-branches, too-ma
             check_target(target=target)
             if target.unlock is not None:
                 adb_key()
-        prefetch(needs=needed(start=current, table=table))
+        prefetch(needs=stage_needs(current=current, table=table))
         if not done:
             warn(text=f"Keep the {title()} plugged in until firebreak finishes.")
         done.add(current)
@@ -855,6 +865,16 @@ def root() -> None:  # ruff: ignore[complex-structure, too-many-branches, too-ma
 def stage_kamakiri() -> bool:
     unlock = KAMAKIRI_UNLOCKS[ARGUMENTS.target.device]
     return kamakiri_step(source=unpack(download=unlock.source), unlock=unlock)
+
+
+def stage_needs(*, current: State, table: dict[State, Stage]) -> list[Need]:
+    if (
+        ARGUMENTS.target.device in KAMAKIRI_UNLOCKS
+        and current in KAMAKIRI_TIMED
+        and current in table
+    ):
+        return list(table[current].needs)
+    return needed(start=current, table=table)
 
 
 def stages() -> dict[State, Stage]:

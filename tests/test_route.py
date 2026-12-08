@@ -246,6 +246,23 @@ def test_a_browser_download_comes_first(*, monkeypatch: pytest.MonkeyPatch) -> N
     ]
 
 
+def test_a_donut_in_its_bootrom_fetches_only_what_its_stage_needs(
+    *, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(
+        name="target", target=route.ARGUMENTS, value=TARGETS[DONUT]["fireos6"]
+    )
+    table = route.stages()
+    for state in (route.State.BOOTROM, route.State.UNLOCKED_FASTBOOT):
+        assert route.stage_needs(current=state, table=table) == list(table[state].needs)
+    assert route.stage_needs(
+        current=route.State.UNLOCKED_TWRP, table=table
+    ) == route.needed(start=route.State.UNLOCKED_TWRP, table=table)
+    assert len(route.needed(start=route.State.BOOTROM, table=table)) > len(
+        table[route.State.BOOTROM].needs
+    )
+
+
 def test_a_donut_in_stock_fastboot_is_asked_for_its_bootrom_again(
     *,
     capsys: pytest.CaptureFixture[str],
@@ -492,7 +509,11 @@ def test_a_fire_os_5_route_fetches_what_it_needs_and_builds_the_system(
         name="show", target=route, value=lambda **o: shown.append(o["text"])
     )
     table = route.stages()
-    route.prefetch(needs=route.needed(start=route.State.STOCK_FASTBOOT, table=table))
+    busy = route.lock_for(key=route.TWRP.directory or route.TWRP)
+    with busy:
+        route.prefetch(
+            needs=route.needed(start=route.State.STOCK_FASTBOOT, table=table)
+        )
     route.prefetch(needs=route.needed(start=route.State.UNLOCKED_TWRP, table=table))
     prebuilder.join(timeout=5)
     assert (
@@ -507,7 +528,7 @@ def test_a_fire_os_5_route_fetches_what_it_needs_and_builds_the_system(
         * 2
     )
     assert built == [BUILDS["5.5.5.4"]]
-    assert shown == ["Finishing the downloads."] * 2
+    assert shown == ["Finishing the downloads."]
 
 
 @pytest.mark.parametrize(
@@ -695,6 +716,7 @@ def test_a_rooted_dot_given_factory_reset_reinstalls_from_twrp(
         (BISCUIT, "Fire OS 6.5.7.5 (NS6575/8349)"),
         (RADAR, "Fire OS 6.5.7.2 (NS6572/6436)"),
         (RADAR, "Fire OS 6.5.7.5 (NS6575/8349)"),
+        (DONUT, "Fire OS 6.5.7.5 (NS6575/8349)"),
     ],
 )
 def test_a_rooted_dot_on_an_older_build_installs_the_default_from_twrp(
@@ -712,6 +734,11 @@ def test_a_rooted_dot_on_an_older_build_installs_the_default_from_twrp(
         name="confirm", target=fireos, value=lambda **o: asked.append(o)
     )
     ran: list[str] = []
+
+    def install() -> None:
+        ran.append("install")
+        route.PROGRESS.begin(label="boot")
+
     table = {
         route.State.UNLOCKED_BOOTED: route.Stage(
             run=lambda: ran.append("reboot"),
@@ -720,7 +747,7 @@ def test_a_rooted_dot_on_an_older_build_installs_the_default_from_twrp(
         ),
         route.State.UNLOCKED_TWRP: route.Stage(
             needs=(route.BOOT_ROOT,),
-            run=lambda: ran.append("install"),
+            run=install,
             steps=None,
             then=route.State.UNLOCKED_BOOTED,
         ),
@@ -744,7 +771,8 @@ def test_a_rooted_dot_on_an_older_build_installs_the_default_from_twrp(
         " it" in out
     )
     assert "on an unlocked bootloader" not in out
-    assert f"rooted: {version}, with root adb" in out
+    assert out.index("] boot ") < out.index(f"rooted: {version}, with root adb")
+    assert not route.PROGRESS.open
 
 
 @pytest.mark.parametrize(
@@ -752,7 +780,7 @@ def test_a_rooted_dot_on_an_older_build_installs_the_default_from_twrp(
     [
         (BISCUIT, "Fire OS 6575.1 (NS65751/8888)"),
         (BISCUIT, "Fire OS 6.5.7.4"),
-        (DONUT, "Fire OS 6.5.7.5 (NS6575/8349)"),
+        (DONUT, "Fire OS 6575.1 (NS65751/8888)"),
         (RADAR, "Fire OS 6575.1 (NS65751/8888)"),
     ],
 )

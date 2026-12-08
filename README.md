@@ -173,13 +173,13 @@ commands for the Echo Dot (2nd Generation):
 
 commands for the Echo Dot (3rd Generation):
   stock [BUILD]
-      Amazon's Fire OS BUILD, 8349 when left out, which erases the whole
+      Amazon's Fire OS BUILD, 8888 when left out, which erases the whole
       Echo and locks it again.
   unlock [TARGET], where TARGET is one of:
     fireos6, the default
-        boot-root.zip's root adb on Fire OS 6 8349, installed over an older
+        boot-root.zip's root adb on Fire OS 6 8888, installed over an older
         Fire OS 6 if need be, which keeps the Echo's setup; with
-        --factory-reset, Fire OS 6 8349, with the Echo erased.
+        --factory-reset, Fire OS 6 8888, with the Echo erased.
 
 commands for the Echo (2nd Generation):
   stock [BUILD]

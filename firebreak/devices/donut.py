@@ -173,7 +173,7 @@ BUTTON_GESTURE = (
     " plug the cable in. Keep holding while you plug it in, until the run says"
     " the bootrom answered."
 )
-DEFAULT_BUILD = "8349"
+DEFAULT_BUILD = "8888"
 FASTBOOT_MODE = (
     "Unplug the USB cable and plug it back in, then press and hold the action"
     " button, the circle on top, a second or two later, until the ring turns"

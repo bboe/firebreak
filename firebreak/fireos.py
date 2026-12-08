@@ -107,6 +107,7 @@ MIGRATION_FAILED = frozenset({
 })
 MOUNT_OK = "mount-ok"
 PRIVATE_KEY = "device_private_key"
+ROOTED_SLOT = "rooted-slot"
 SETUP_WAIT = 300
 SIDE_FILES = ("-journal", "-wal")
 SIGNATURE = "signature_algorithm"
@@ -634,7 +635,10 @@ def installed_build(*, slot: str) -> str:
         f" mount -o ro {BY_NAME}/system_{slot} $m && echo {MOUNT_OK};"
         " cat $m/system/build.prop $m/build.prop 2>/dev/null"
         " | grep -m 1 '^ro.build.version.name=';"
-        f" umount $m; echo {BUILD_OK}",
+        " { [ -f $m/adb_keys ] ||"
+        " grep -qs ' softwareupdates.amazon.com$' $m/system/etc/hosts $m/etc/hosts;"
+        " }"
+        f" && echo {ROOTED_SLOT}; umount $m; echo {BUILD_OK}",
         timeout=60,
     ).split(sep="\n")
     if said[-1:] != [BUILD_OK]:
@@ -650,6 +654,8 @@ def installed_build(*, slot: str) -> str:
             + " A slot that never mounts needs --factory-reset, which installs Fire"
             f" OS 6 {ARGUMENTS.target.installs.build} without reading it."
         )
+    if ROOTED_SLOT not in said:
+        SESSION.stock_seen = True
     name = next(
         (line.partition("=")[2] for line in said if line.startswith(BUILD_NAME)), ""
     )

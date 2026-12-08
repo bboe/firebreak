@@ -1274,9 +1274,21 @@ unlock's, not the stock bytes.
 - The downloads are at most about 476 MB. With the unpacked trees and the system
   image, the cache holds about 1.3 GB.
 - Before each stage, the script waits for every download on the route and
-  checks it. A bad download then stops the run with the Echo unchanged. A route
-  can end before the goal: emOS reboots into a recovery the run names only
-  when it sees it. The next stage then downloads the rest.
+  checks it. A bad download then stops the run with the Echo unchanged, except
+  on a donut in its bootrom or kamakiri's fastboot, as the next bullet says. A
+  route can end before the goal: emOS reboots into a recovery the run names
+  only when it sees it. The next stage then downloads the rest.
+- A donut's bootrom answers for about 40 seconds before its watchdog restarts
+  it, and a fastboot left sitting stops answering. So in its bootrom and in
+  kamakiri's fastboot the main thread waits only for what that stage needs,
+  kamakiri's archive, and the rest, the Fire OS OTA first, comes once TWRP is
+  up. Measured in the simulator, 2026-12-07: with the OTA not yet in the
+  cache, a run that fetched it before the bootrom stage missed the bootrom,
+  and its watchdog restarted the donut into stock. On hardware the same day, a
+  donut on stock 8349 with neither 8888's OTA nor its images in the cache: the
+  bootrom answered 16 s in, and the OTA downloaded and verified after TWRP
+  came up, 1m 27s in. A bad OTA then stops the run in TWRP rather than with
+  the donut unchanged.
 - The downloads run one at a time, in the route's order, so the first stage's
   come first: amonet v2.0.0's zip for the fastbrick. Fire OS is 397 MB of the
   476, and one download filled the line at about 40 MB/s, so parallel
@@ -1653,7 +1665,7 @@ unlock's, not the stock bytes.
 | target | ends in | stops at |
 | --- | --- | --- |
 | `unlock fireos5` | amonet v1.1.0, TWRP 3.7.0_9-bboe2, rooted Fire OS 5.5.5.4 | amonet-fireos5-bboe-booted |
-| `unlock fireos6 [--factory-reset]`, the default | amonet v2.0.1's TWRP, `boot-root.zip` on the Fire OS 6 installed; with `--factory-reset`, or no Fire OS 6 installed, on the default build in both slots: 8888 on a biscuit or a radar, 8349 on a donut | unlocked-booted |
+| `unlock fireos6 [--factory-reset]`, the default | amonet v2.0.1's TWRP, `boot-root.zip` on the Fire OS 6 installed; with `--factory-reset`, or no Fire OS 6 installed, on the default build, 8888, in both slots | unlocked-booted |
 | `stock [BUILD]` | Amazon's Fire OS 6 `BUILD`, the default build when left out, the whole Echo erased | stock-booted |
 
 - Each poll picks the stage for the state found and the target, so a run
@@ -1805,11 +1817,21 @@ unlock's, not the stock bytes.
   same run found the Echo in its locked fastboot and unlocked it: only a stock
   bootloader answers there, so nothing can have been added to `/system`. Nor
   does it ask for a move this run asked about or carries out, because the
-  bridge in `/system` is firebreak's own. Nothing else proves stock. adb
-  reads `unauthorized` on a rooted Echo locked to another computer's key, and
-  a rooted Fire OS reads as stock until Magisk's `su` answers, so the run
-  asks after those. It asks too on a stock Echo reached through its bootrom,
-  as a donut is, when its build is older than the target's.
+  bridge in `/system` is firebreak's own. Nothing before TWRP proves stock
+  otherwise: adb reads `unauthorized` on a rooted Echo locked to another
+  computer's key, and a rooted Fire OS reads as stock until Magisk's `su`
+  answers. So in TWRP the run reads the installed slot's `system` too, as it
+  reads the build. A slot that firebreak rooted holds `/adb_keys`, since
+  1.2.0, or Amazon's update hosts in its `hosts`, since 1.1.0: in `etc/hosts`
+  on Fire OS 5's `system`, and in `system/etc/hosts` on Fire OS 6's, which
+  holds the root. Stock `system` holds neither, read on biscuit 8149's. A slot
+  with neither was never rooted by those, so nothing can have been added to
+  it, and the run does not ask. That is the stock donut's case: it is unlocked
+  through its bootrom, never its locked fastboot, and with 8888 its target
+  every stock donut would otherwise be asked about a `/system` nobody changed.
+  A slot rooted by firebreak before 1.1.0 and not since reads as stock too.
+  Read on hardware, 2026-12-07: a donut on stock 8349, unlocked through its
+  bootrom, was not asked, and the same donut restored to rooted 8349 was.
 - A slot with neither Fire OS 5 nor Fire OS 6 leaves nothing to keep, so the
   run installs the target's build as `--factory-reset` does. A slot with Fire
   OS 5 takes the move below, or stops. The OTA downloads in the background
@@ -2160,9 +2182,9 @@ like the others, so every state has a route to it: a rooted Echo goes to
 recovery, amonet v1.1.0's fastboot gets amonet v1.1.0's TWRP, Fire OS 5's
 locked fastboot gets the fastbrick, and in any TWRP the restore runs.
 
-- Only `stock` takes a `BUILD`, and without one it installs the default:
-  8888 on a biscuit or a radar, 8349 on a donut. The run
-  downloads the build before it touches the Echo.
+- Only `stock` takes a `BUILD`, and without one it installs the default,
+  8888. The run downloads the build before it touches the Echo, except a
+  donut found in its bootrom or kamakiri's fastboot, which gets TWRP first.
 - `stock` takes every OTA ftvdb lists for the device, so an Echo can go back to
   whatever it ran before. A build is **verified** on a device once it has been
   restored to and an `unlock` has run from it on that device, in a run these
@@ -3075,7 +3097,7 @@ was tried, and the preloader refuses it.
   chain the unlock writes does not change. Before the change, `boot-root.zip`
   had rooted 8888 in place on a biscuit on 2026-11-26, and the run's update
   block and adb lock read back on it. radar took 8888 as its target after its
-  own upgrade was measured, and donut stays on 8349 until its own is.
+  own upgrade was measured, and donut after its own.
 - Measured on 2026-12-06 on four registered biscuits on rooted 8349: a plain
   `unlock` installed 8888 over each in 6 steps, 4 min 40 s on the first, and
   each kept its `map.db` registration and saved Wi-Fi. The one with its Wi-Fi
@@ -3175,6 +3197,15 @@ compared before the run went on, and `write the TEE` and `write the bootloader`
 both came back as skips. **It has also run from a donut genuinely restored to
 stock and locked**, on 2026-11-04, which is the state the route was written
 for: 12 steps, and the same two skips.
+
+**Its target is 8888 now**, the newest build Amazon offers it; it was 8349
+until then. So a rooted 8349 donut counts as older and gets 8888 over its
+data, after the question before the install. `stock 8888` and an unlock in
+place had run on a donut on 2026-12-02. Measured on 2026-12-07 on a
+registered donut on rooted 8349, started in TWRP: a plain `unlock --force`
+installed 8888 in 6 steps, 5 min 32 s, with fastboot taking it back to TWRP
+for the second slot, and what had been added to `/system` had to be
+installed again.
 
 Those two skips are not a used Echo's leftovers, which is what the first run
 suggested. The kit's `tee` and `lk` images are this donut's own stock bytes,

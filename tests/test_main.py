@@ -547,7 +547,7 @@ def test_the_builds_list_gives_each_device_a_block_newest_first() -> None:
     blocks = main.builds_list().split("\n\n")
     assert [block.partition("\n")[0] for block in blocks] == [
         "Echo Dot (2nd Generation), 8888 when left out:",
-        "Echo Dot (3rd Generation), 8349 when left out:",
+        "Echo Dot (3rd Generation), 8888 when left out:",
         "Echo (2nd Generation), 8888 when left out:",
     ]
     donut = blocks[1].split("\n")[1:]
@@ -584,5 +584,5 @@ def test_the_stock_help_names_each_default_and_the_builds_command() -> None:
     text = " ".join(main.stock_builds_help().split())
     assert "8888 on the Echo Dot (2nd Generation)" in text
     assert "8888 on the Echo (2nd Generation)" in text
-    assert "8349 on the Echo Dot (3rd Generation)" in text
+    assert "8888 on the Echo Dot (3rd Generation)" in text
     assert "`firebreak builds` lists every build" in text
