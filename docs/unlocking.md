@@ -1692,7 +1692,7 @@ unlock's, not the stock bytes.
 ### Install: Fire OS 6 with boot-root.zip
 
 - With `--factory-reset`, the XDA procedure: in the device's amonet TWRP it runs
-  `twrp wipe cache`, `twrp wipe data`, and `twrp install` of the OTA twice,
+  `twrp wipe cache`, `twrp format data`, and `twrp install` of the OTA twice,
   with a reboot into recovery between, then `twrp install` of
   `boot-root.zip` and a reboot. A run with `--factory-reset` reboots an Echo
   already rooted on Fire OS 6 into TWRP for it. Without the flag, that Echo is
@@ -1714,16 +1714,60 @@ unlock's, not the stock bytes.
   `update.zip` from an unlock on 2026-10-12. The delete ends in a marker that
   only prints once the file is gone. Without it the run warns that the file
   may still be in userdata and goes on, because the Echo is rooted by then.
-- After a `twrp wipe data` in the same run, each file is zeroed before the
-  delete. A deleted file's blocks still hold its bytes, and a backup reads the
-  whole partition. The wipe leaves userdata reading as zeros, so the zeros put
-  it back as the wipe left it. Measured on a radar on 2026-11-10: a 4 MiB file
-  in `/data/local/tmp` put 220,753 copies of a marker on userdata, and after
-  `unlock fireos6 --factory-reset` none were left. The wipe took 3 seconds, so
-  it discards blocks rather than writing zeros, and this eMMC reads a
-  discarded block as zeros. After Fire OS 6's first boot, 89% of userdata's
-  4 KiB blocks read as zeros. Without a wipe the blocks held old bytes before
-  the push, and zeroing them would only add a write.
+- The userdata wipe is `twrp format data`, not `twrp wipe data`. In TWRP's
+  source, android-9.0, `wipe data` on a `/data` that holds `/data/media`
+  deletes every file but `/data/media`, on a `/data` TWRP mounts without
+  `discard`, so every freed block keeps its bytes. Measured on a biscuit's
+  TWRP 3.7.0_9-0, 2026-12-08: a kept 4 MiB file's 69,905 marker copies were
+  all still on its blocks after `twrp wipe data`, in 3 s. `format data`
+  formats the whole partition, `/data/media` included, as Amazon's own reset
+  does. This TWRP runs `mke2fs -t ext4 -b 4096`, which discards the
+  partition first, then `e2fsdroid` for the labels, then makes `/data/media`
+  again, labeled, and mounts `/sdcard` on it. Measured on the same biscuit the
+  same day: a 4 MiB file on `/sdcard` put 73,584 marker copies on userdata,
+  and after `twrp format data`, in 4 s, its blocks read all zeros. Fire OS 6
+  8888 then booted from that userdata into its setup. The whole `unlock
+  --factory-reset` on that biscuit, 2026-12-09: the wipe step took 5 s with
+  no warning, and 6 steps in 4 min 44 s ended on rooted 8888 with no saved
+  Wi-Fi and nothing in `map.db`. A radar's and a donut's TWRP, read the same
+  day, are 3.7.0_9-0 as well, with the same `mke2fs` 1.43.3, `e2fsdroid` and
+  `/sdcard` on `/data`. The whole run on a donut on rooted 8888 took 8 steps
+  in 6 min 42 s, the wipe 6 s with no warning, and ended on rooted 8888 with
+  no saved Wi-Fi. A TWRP built with
+  `make_ext4fs` in place of `mke2fs` discards too: AOSP's `make_ext4fs` passes
+  `wipe`, which sends BLKSECDISCARD, then BLKDISCARD.
+- A discarded block reads back as whatever the eMMC chooses. So before the
+  format the run writes 1 MiB of random bytes to the 256 blocks that end 256
+  blocks short of userdata's end, and reads them after it, with the caches
+  dropped. Each `dd` has to report 256 records. `mke2fs` zeroes the
+  filesystem's last blocks itself, so blocks at the very end would read zeros
+  whether the discard took or not. Where the last block group is too small,
+  `mke2fs` leaves it out and discards only up to the shorter end, so the range
+  and the old blocks around it keep their bytes, and the warning is right
+  there too. Zeros mean the discard took. Anything else gets a warning that
+  what userdata held may still be readable, naming TWRP's version and kernel
+  and asking for `report`'s output, which names the eMMC, and the run goes on
+  as before. A file the run leaves on `/data` before the format has to be gone
+  after it, and `/sdcard` mounted, or the run stops before it installs.
+  The eMMCs here all zero a discarded block, an FJ25AB and a P1J94M biscuit,
+  an H4G2a donut and a P1J94M radar, read on 2026-12-08
+  and 2026-11-10, so nothing overwrites userdata where the discard did not
+  take. Each advertises secure erase and trim, `0x55` in EXT_CSD byte 231, and
+  reads an erase as zeros, byte 181. Those bits say what the eMMC supports,
+  not what a plain discard, which `mke2fs` sends, returns, so the run reads
+  instead. Writing zeros over a biscuit's 1.27 GB of userdata, tried by hand
+  with the check forced to fail, took 115 s.
+- After the wipe in the same run, each file the run pushes to `/sdcard` is
+  zeroed before the delete. A deleted file's blocks still hold its bytes, TWRP
+  does not discard them, and a backup reads the whole partition. The wipe
+  leaves userdata reading as zeros, so the zeros put it back as the wipe left
+  it. Measured on a radar on 2026-11-10: a 4 MiB file in `/data/local/tmp` put
+  220,753 copies of a marker on userdata, and after `unlock fireos6
+  --factory-reset`, which then ran `twrp wipe data`, none were left; after
+  Fire OS 6's first boot, 89% of userdata's 4 KiB blocks read as zeros. That
+  run read only after the first boot, so it does not say whether the radar's
+  TWRP discarded. Without a wipe the blocks held old bytes before the push,
+  and zeroing them would only add a write.
 - ext4 overwrites a file's own blocks in place, so `dd` from `/dev/zero` over
   the file's length reaches them. It writes through the shell's `1<>`, which
   opens the file without truncating it. amonet's TWRP builds toybox with
@@ -1732,8 +1776,8 @@ unlock's, not the stock bytes.
   marker in a 4 MiB file read back from userdata, and none after the zeroing
   and delete. The reads dropped the kernel's caches first; without that, a
   second read returned the first read's stale blocks.
-- A TRIM is not used: whether a discarded block reads back as zeros depends
-  on the eMMC.
+- No TRIM runs outside the wipe: `fstrim` and `blkdiscard` are not in these
+  TWRPs, and the wipe's check is what makes a discard safe to rely on.
 - The XDA procedure flips the active slot with `bcbtool` between the two
   installs. The run does not: a TWRP install of an A/B OTA writes the
   inactive slot and makes it active, so the flip would make the second

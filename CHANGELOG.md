@@ -2,6 +2,18 @@
 
 This project adheres to [Semantic Versioning](https://semver.org).
 
+## Unreleased
+
+### Fixed
+
+- `unlock --factory-reset` erases what userdata held. TWRP's `twrp wipe data`
+  only deleted the files, so their bytes stayed on the eMMC, readable by a
+  backup or anyone with TWRP. The run now formats userdata with `twrp format
+  data`, which discards every block, and checks that a discarded block reads
+  back as zeros.
+  Where it does not, the run warns that the old data may still be readable,
+  asks for a report, and goes on.
+
 ## 1.8.0 - 2026-12-07
 
 ### Added

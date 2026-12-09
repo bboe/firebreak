@@ -157,6 +157,9 @@ def test_a_route_reaches_its_target(
     assert status == 0, verdict(said=said)
     for want in wants:
         assert want in said, verdict(said=said)
+    assert "did not read back as erased" not in " ".join(said.split()), verdict(
+        said=said
+    )
 
 
 @pytest.mark.biscuit

@@ -84,6 +84,7 @@ BOOT_ROOT = Download(
 BOOT_ROOT_INSTALL = "Installing zip file '/sdcard/boot-root.zip'"
 BUILD_NAME = "ro.build.version.name="
 BUILD_OK = "build-ok"
+DISCARD_KEPT = "discard-kept"
 ERASED_OK = "erased-ok"
 FASTBOOT_WAIT = 120
 HIDE_WAIT = 60
@@ -130,6 +131,7 @@ UPDATE_HOSTS = (
 UPTIME_OK = "uptime-ok"
 VERIFIED = "persist.puffin.verify_migration"
 VERIFIED_OK = "verified-ok"
+WIPED_OK = "wiped-ok"
 ZIP_OK = "zip-ok"
 
 
@@ -169,6 +171,24 @@ done
 grep -q 'if true; then' "$f"
 grep -q '^ *unset_adb_persistent_property$' "$f" && exit 1
 sync; umount $m
+"""
+    WIPED = """\
+d={by_name}/userdata
+n=$(( $(blockdev --getsize64 "$d") / 4096 - 512 ))
+[ "$n" -gt 4096 ] || exit 1
+touch /data/.firebreak-wipe || exit 1
+dd if=/dev/urandom of="$d" bs=4096 seek=$n count=256 2>/tmp/firebreak-write
+grep -q "^256+0 records out" /tmp/firebreak-write || exit 1
+sync
+twrp format data
+[ -e /data/.firebreak-wipe ] && exit 1
+grep -q " /sdcard " /proc/mounts || exit 1
+echo 3 > /proc/sys/vm/drop_caches; blockdev --flushbufs "$d"
+z=$(dd if=/dev/zero bs=4096 count=256 2>/dev/null | md5sum)
+r=$(dd if="$d" bs=4096 skip=$n count=256 2>/tmp/firebreak-read | md5sum)
+grep -q "^256+0 records in" /tmp/firebreak-read || exit 1
+[ "$r" = "$z" ] || echo "{kept} TWRP $(getprop ro.twrp.version), $(uname -r)"
+echo {ok}
 """
     UPDATES = """\
 m=/tmp/fireos6-system
@@ -576,8 +596,32 @@ def install_fireos6(*, wipe: bool) -> None:
     update_file = updates.download(build=build, builds=BUILDS[ARGUMENTS.target.device])
     if wipe:
         PROGRESS.begin(estimate=10, label="wiping cache and data")
-        for part in ("cache", "data"):
-            adb_shell(command="twrp wipe " + part, timeout=120)
+        adb_shell(command="twrp wipe cache", timeout=120)
+        said = adb_shell(
+            command=Shell.WIPED.value.format(
+                by_name=BY_NAME, kept=DISCARD_KEPT, ok=WIPED_OK
+            ),
+            timeout=300,
+        )
+        if last_line(said=said).strip() != WIPED_OK:
+            raise FatalError(
+                message=f"wiping the {title()}'s userdata did not finish, so nothing"
+                " was installed, and its data may already be gone. " + again()
+            )
+        kept = next(
+            (line for line in said.split(sep="\n") if line.startswith(DISCARD_KEPT)),
+            "",
+        )
+        if kept:
+            PROGRESS.note(
+                message=f"The {title()}'s userdata did not read back as erased, so"
+                " its old data may still be readable. Continuing. Run"
+                f" {invocation(options=['report'])} afterwards and paste this"
+                " message and what the report prints in #firebreak-support in the"
+                " 0x7E Labs Discord, https://discord.gg/huE5XhWbsz: the report names"
+                " the eMMC. TWRP and its kernel:"
+                f" {kept.removeprefix(DISCARD_KEPT).strip()}."
+            )
     update = "/sdcard/update.zip"
     command = ARGUMENTS.target.device.fastboot_command
     for index, slot in enumerate(iterable=("first", "second")):

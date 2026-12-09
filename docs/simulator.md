@@ -425,7 +425,8 @@ python3 simulator/trace.py --commands OUT.jsonl  # with the payload commands per
   reboot. It returns at once, where 5.1's waits for the reboot.
 - `/sdcard` and `/data/local/tmp` are container folders. They have no size
   limit, and a format of `userdata` does not empty them. `/sdcard` is `0777`:
-  its FUSE modes are not modeled.
+  its FUSE modes are not modeled. `twrp format data` binds a new
+  `/data/media` on userdata to `/sdcard`, as TWRP does, until the next boot.
 - boot0 holds a preloader when it starts `EMMC_BOOT` and holds `BRLYT` at
   0x200. Otherwise the Dot boots into the bootrom. So amonet v1.1.0's
   `EMMC_BOOT` and zeros, and firebreak's zeros, both reach it. Nothing else in

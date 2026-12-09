@@ -11,6 +11,30 @@ RUN = pathlib.Path("/sim/run")
 WITH_TARGET = 3
 
 
+def format_data() -> int:
+    for point in ("/sdcard", "/data"):
+        subprocess.run(["umount", point], capture_output=True, check=False)
+    print("Formatting Data using mke2fs...")
+    logged(line="Formatting Data using mke2fs...")
+    subprocess.run(
+        ["mke2fs", "-q", "-F", "-t", "ext4", "-b", "4096", str(BY_NAME / "userdata")],
+        capture_output=True,
+        check=True,
+    )
+    subprocess.run(
+        ["mount", "-t", "ext4", str(BY_NAME / "userdata"), "/data"],
+        capture_output=True,
+        check=True,
+    )
+    media = pathlib.Path("/data/media")
+    media.mkdir(mode=0o770)
+    subprocess.run(
+        ["mount", "-o", "bind", str(media), "/sdcard"], capture_output=True, check=True
+    )
+    print("Done.")
+    return 0
+
+
 def install(*, path: str) -> int:
     print(f"Installing zip file '{path}'")
     logged(line=f"Installing zip file '{path}'")
@@ -89,7 +113,9 @@ def main() -> int:
         return install(path=sys.argv[2])
     if len(sys.argv) == WITH_TARGET and sys.argv[1] == "wipe":
         return wipe(part=sys.argv[2])
-    print("usage: twrp install <zip> | wipe <partition>", file=sys.stderr)
+    if sys.argv[1:] == ["format", "data"]:
+        return format_data()
+    print("usage: twrp install <zip> | wipe <partition> | format data", file=sys.stderr)
     return 1
 
 

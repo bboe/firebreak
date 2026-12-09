@@ -112,6 +112,7 @@ def fireos6(
     adb.answers["updates-ok"] = [
         "fos6-a\noff-a\nlocked-a\nfos6-b\noff-b\nlocked-b\nupdates-ok"
     ]
+    adb.answers["wiped-ok"] = ["wiped-ok"]
     return waited
 
 
@@ -696,7 +697,8 @@ def test_fire_os_5_it_cannot_move_is_erased_when_the_prompt_says_yes(
     ]
     fireos.stage_install_fireos6()
     assert fireos.ARGUMENTS.factory_reset
-    assert len(adb.commands(holding="twrp wipe")) == 2
+    assert adb.commands(holding="twrp wipe") == ["twrp wipe cache"]
+    assert len(adb.commands(holding="twrp format data")) == 1
     assert [remote for _, remote in pushed][:2] == ["/sdcard/update.zip"] * 2
     assert fireos.PROGRESS.steps == 6
 
@@ -1109,7 +1111,7 @@ def test_fire_os_6_goes_into_both_slots_then_boot_root(
         "/sdcard/boot-root.zip",
         "/tmp/adbkey.pub",
     ]
-    erased = adb.commands(holding="if=/dev/zero")
+    erased = adb.commands(holding="1<>")
     assert [command.split("1<>")[1].split()[0] for command in erased] == [
         "/sdcard/update.zip",
         "/sdcard/boot-root.zip",
@@ -1118,7 +1120,12 @@ def test_fire_os_6_goes_into_both_slots_then_boot_root(
         adb.commands(holding="twrp install /sdcard/update.zip")
         == ["twrp install /sdcard/update.zip"] * 2
     )
-    assert adb.commands(holding="twrp wipe") == ["twrp wipe cache", "twrp wipe data"]
+    assert adb.commands(holding="twrp wipe") == ["twrp wipe cache"]
+    wiped = adb.commands(holding="wiped-ok")
+    assert len(wiped) == 1
+    assert "dd if=/dev/urandom" in wiped[0]
+    assert "twrp format data" in wiped[0]
+    assert "discard-kept" in wiped[0]
     said = [words[-1] for words in adb.asked]
     for zipped, ended in (
         ("update.zip", "get_active"),
@@ -1135,6 +1142,17 @@ def test_fire_os_6_goes_into_both_slots_then_boot_root(
         assert any(ended in each for each in said[install:erase])
     assert fireos6 == ["twrp"]
     assert adb.asked[-1] == ["adb", "reboot"]
+
+
+@pytest.mark.usefixtures("fireos6")
+def test_fire_os_6_installs_nothing_when_the_reset_does_not_report_back(
+    *, adb: FakeAdb, pushed: list[tuple[pathlib.Path, str]]
+) -> None:
+    adb.answers["wiped-ok"] = ["zeros-written"]
+    with pytest.raises(FatalError, match=r"wiping the Echo Dot .* did not finish"):
+        fireos.stage_install_fireos6()
+    assert pushed == []
+    assert adb.commands(holding="twrp install") == []
 
 
 @pytest.mark.usefixtures("fireos6")
@@ -1601,6 +1619,18 @@ def test_fire_os_6_waits_out_an_adb_shell_that_hangs(
     ]
     fireos.stage_install_fireos6()
     assert adb.asked[-1] == ["adb", "reboot"]
+
+
+@pytest.mark.usefixtures("fireos6")
+def test_fire_os_6_warns_and_goes_on_when_userdata_does_not_read_back_erased(
+    *, adb: FakeAdb, capsys: pytest.CaptureFixture[str]
+) -> None:
+    adb.answers["wiped-ok"] = ["discard-kept TWRP 3.7.0_9-0, 3.18.19\nwiped-ok"]
+    fireos.stage_install_fireos6()
+    out = " ".join(capsys.readouterr().out.split())
+    assert "did not read back as erased" in out
+    assert "kernel: TWRP 3.7.0_9-0, 3.18.19." in out
+    assert len(adb.commands(holding="twrp install /sdcard/update.zip")) == 2
 
 
 def test_leaving_an_older_fire_os_5_stops_before_the_reboot(
