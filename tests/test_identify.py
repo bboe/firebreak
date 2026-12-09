@@ -13,6 +13,7 @@ import pytest
 
 from firebreak import identify
 from firebreak.devices import BISCUIT, CROWN, RADAR, TARGETS
+from firebreak.devices.rook import ROOK
 from firebreak.states import State
 from firebreak.ui import FatalError, asked_for
 
@@ -34,6 +35,13 @@ AEORD = identify.UsbDevice(
     product_id=0xD001,
     serial="",
     vendor_id=0x18D1,
+)
+ALEXA_ROOK = identify.UsbDevice(
+    manufacturer="Amazon",
+    product="Alexa",
+    product_id=0x0132,
+    serial="G070000000000000",
+    vendor_id=0x1949,
 )
 BOOTROM = identify.UsbDevice(
     manufacturer="",
@@ -80,6 +88,7 @@ def connected(
     fastboot: str | None = None,
     monkeypatch: pytest.MonkeyPatch,
     recovery: str | None = None,
+    state: str = "recovery",
     usb: list[identify.UsbDevice] | None = None,
 ) -> None:
     monkeypatch.setattr(
@@ -94,7 +103,7 @@ def connected(
     monkeypatch.setattr(
         name="run",
         target=identify,
-        value=lambda **_: types.SimpleNamespace(stdout="recovery\n"),
+        value=lambda **_: types.SimpleNamespace(stdout=f"{state}\n"),
     )
     monkeypatch.setattr(
         name="adb_shell",
@@ -238,6 +247,17 @@ def test_a_fastboot_with_an_unknown_product_names_no_device(
     assert identify.identify() == identify.Identity(
         device=None, how="fastboot product <none>"
     )
+
+
+@pytest.mark.parametrize(
+    argnames=("state", "device"),
+    argvalues=[("device", ROOK), ("unauthorized", None)],
+)
+def test_a_fire_os_that_answers_adb_names_its_device(
+    *, device: Device | None, monkeypatch: pytest.MonkeyPatch, state: str
+) -> None:
+    connected(monkeypatch=monkeypatch, recovery="rook", state=state, usb=[ALEXA_ROOK])
+    assert identify.identify().device == device
 
 
 def test_a_long_wait_for_a_device_name_says_so_once(
@@ -450,7 +470,7 @@ def test_a_recovery_names_its_device_when_its_usb_product_does_not(
     connected(monkeypatch=monkeypatch, recovery=said, usb=[ECHO])
     assert identify.identify() == identify.Identity(
         device=device,
-        how=f"USB product 'Echo', and recovery's ro.product.device {said!r}",
+        how=f"USB product 'Echo', and adb's ro.product.device {said!r}",
     )
 
 

@@ -7,7 +7,7 @@ from firebreak.devices.biscuit import (
     UNLOCK_TO_FIREOS6,
 )
 from firebreak.devices.registry import SUPPORTED
-from firebreak.plugin import FireOs5, FireOs6
+from firebreak.plugin import FireOs5Magisk, FireOs6
 from firebreak.states import State
 
 
@@ -50,7 +50,7 @@ def test_each_target_names_its_goal_its_install_and_its_unlock() -> None:
     } == {
         "fireos5": (
             State.AMONET_FIREOS5_BBOE_BOOTED,
-            FireOs5(package=BUILDS["5.5.5.4"]),
+            FireOs5Magisk(package=BUILDS["5.5.5.4"]),
             UNLOCK_TO_FIREOS5,
         ),
         "fireos6": (

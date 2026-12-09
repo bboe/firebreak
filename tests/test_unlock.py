@@ -9,7 +9,16 @@ from typing import TYPE_CHECKING
 import pytest
 
 from firebreak import unlock
-from firebreak.devices import BISCUIT, CROWN, DONUT, RADAR, TARGETS, biscuit, radar
+from firebreak.devices import (
+    BISCUIT,
+    CROWN,
+    DONUT,
+    KAMAKIRI_UNLOCKS,
+    RADAR,
+    TARGETS,
+    biscuit,
+    radar,
+)
 from firebreak.ui import FatalError
 
 if TYPE_CHECKING:
@@ -102,7 +111,7 @@ def test_a_donut_chain_passes_when_expdb_holds_the_unlock_s_own_bootloader(
         name="partitions", target=unlock, value=lambda: {"expdb": (12, 34)}
     )
     monkeypatch.setattr(name="written_already", target=unlock, value=lambda **_: True)
-    unlock.kamakiri_chain()
+    unlock.kaeru_chain(unlock=KAMAKIRI_UNLOCKS[DONUT])
 
 
 def test_a_donut_chain_refuses_a_device_that_is_not_unlocked(
@@ -118,7 +127,7 @@ def test_a_donut_chain_refuses_a_device_that_is_not_unlocked(
     )
     monkeypatch.setattr(name="written_already", target=unlock, value=lambda **_: False)
     with pytest.raises(expected_exception=FatalError, match="is not unlocked"):
-        unlock.kamakiri_chain()
+        unlock.kaeru_chain(unlock=KAMAKIRI_UNLOCKS[DONUT])
 
 
 def test_a_donut_chain_says_when_the_table_has_no_expdb(
@@ -128,7 +137,7 @@ def test_a_donut_chain_says_when_the_table_has_no_expdb(
     monkeypatch.setattr(name="current_device", target=unlock, value=lambda: DONUT)
     monkeypatch.setattr(name="partitions", target=unlock, value=dict)
     with pytest.raises(expected_exception=FatalError, match="has no expdb"):
-        unlock.kamakiri_chain()
+        unlock.kaeru_chain(unlock=KAMAKIRI_UNLOCKS[DONUT])
 
 
 def test_a_donut_recovery_stage_flashes_the_twrp_its_plan_declares(

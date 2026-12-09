@@ -202,16 +202,28 @@ plan leaves out. No target uses it yet, as for radar.
 
 amonet-crown v1.1.1 is not needed: it does nothing that v2.0.1 does not.
 
+amonet-rook v2.0.0's `main.py` writes what crown's v2.0.1 writes, in the same
+order, with `rook-kaeru.bin` in `expdb`, except that it does not clear boot0's
+header first. Its `fastboot-step.sh` writes TWRP to `recovery` alone: rook has
+no `swdl`. Its archive holds one fastbrick image for every bootloader. rook
+has no bootrom route here, because no rook test point is known, so only the
+fastbrick carries out its plan. Its TWRP route checks `expdb` against the
+kit's kaeru before it writes, as donut's does.
+
 A **target** is what a run ends on: its goal state, the OS it installs, and its
 unlock, which stock has none of. A Fire OS 6 target names a build from Amazon's
 updates, which TWRP installs as it is; stock's build is the one named on the
 command line, or the device's own default, which its module holds. A Fire OS 5
 target names its update package, from which firebreak builds a system image to
-write with dd, with Magisk beside it.
-Each device module holds its own targets, biscuit's three and radar's two, and
-its default. Every device firebreak can take anywhere has a `stock` target;
-only one it can unlock has an unlock target, so crown names no target at all
-and is not a `--device` choice. Their goal states are in
+write with dd. biscuit's is a `FireOs5Magisk`, which roots with Magisk beside
+it and is the one route here that still does. rook's is a `FireOs5`, which
+also names the build it roots and roots with Amazon's own `adbd` patched, with
+no Magisk.
+Each device module holds its own targets, biscuit's three, radar's two and
+rook's one, and its default. Every device firebreak can take anywhere has a
+`stock` target, but for rook, which nothing here restores yet; only one it can
+unlock has an unlock target, so crown names no target at all and is not a
+`--device` choice. Their goal states are in
 `firebreak/states.py`, a module outside the devices package, so a device module
 can name a state without the registry's imports forming a cycle. A target's
 summary is its line in `--help`, which lists each device's commands, and the

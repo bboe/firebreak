@@ -110,6 +110,22 @@ class UsbDevice:
         )
 
 
+def adb_device() -> str | None:
+    try:
+        state = run(arguments=["adb", "get-state"], timeout=USB_TIMEOUT).stdout
+        if state.strip() not in {"device", "recovery"}:
+            return None
+        return whole(
+            marker=NAMED,
+            said=adb_shell(
+                command=f"getprop ro.product.device; echo {NAMED}",
+                timeout=USB_TIMEOUT,
+            ),
+        )
+    except subprocess.TimeoutExpired:
+        return None
+
+
 def bootrom_appeared() -> bool:
     for _ in range(round(POLL / BOOTROM_POLL)):
         time.sleep(BOOTROM_POLL)
@@ -244,10 +260,10 @@ def identify(*, found: list[UsbDevice] | None = None) -> Identity:
     }
     products = ", ".join(sorted({repr(usb.product) for usb in found})) or "nothing"
     if not named and usb_serial():
-        said = recovery_device()
+        said = adb_device()
         if said:
             named = {device for device in DEVICES if device.name == said}
-            products = f"{products}, and recovery's ro.product.device {said!r}"
+            products = f"{products}, and adb's ro.product.device {said!r}"
     return Identity(
         device=named.pop() if len(named) == 1 else None,
         how=f"USB product {products}",
@@ -303,7 +319,8 @@ def named_device() -> Identity:
                 waiting = False
             warn(
                 text="Waiting for the Echo to say which device it is, which it"
-                " does in fastboot and in a recovery. This continues by itself once"
+                " does in fastboot, in a recovery and in a Fire OS that answers adb."
+                " This continues by itself once"
                 " it does. An Echo that shows no light never says: hold its"
                 " bootrom with `firebreak short` first, and the run after that"
                 " reads the name from its flash."
@@ -332,22 +349,6 @@ def port_state() -> State | None:
     if ProductId.PRELOADER in ports:
         return State.PRELOADER
     return None
-
-
-def recovery_device() -> str | None:
-    try:
-        state = run(arguments=["adb", "get-state"], timeout=USB_TIMEOUT).stdout
-        if state.strip() != "recovery":
-            return None
-        return whole(
-            marker=NAMED,
-            said=adb_shell(
-                command=f"getprop ro.product.device; echo {NAMED}",
-                timeout=USB_TIMEOUT,
-            ),
-        )
-    except subprocess.TimeoutExpired:
-        return None
 
 
 def short_gesture(*, device: Device | None) -> str:

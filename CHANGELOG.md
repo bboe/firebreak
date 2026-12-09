@@ -4,6 +4,27 @@ This project adheres to [Semantic Versioning](https://semver.org).
 
 ## Unreleased
 
+### Added
+
+- `unlock` reaches the Echo Spot (1st Generation), rook, through Rortiz2's
+  amonet-rook v2.0.0. Its one target, `fireos5`, roots Fire OS 5.5.6.9
+  (690918120) with no Magisk: Amazon's `adbd` keeps root, SELinux stays
+  Enforcing, and adb answers over USB and Wi-Fi on port 5555, locked to the
+  computer that ran the unlock. It writes that build's `/system` only over an
+  older build, so the Echo's setup stays unless `--factory-reset` erases it.
+  The Spot has no `stock` target yet. Its Fire OS gives only `Alexa` on USB,
+  so a run now also asks a Fire OS that answers adb for `ro.product.device`.
+
+### Changed
+
+- `--factory-reset` is refused by target rather than by name, since
+  `fireos5` takes it on the Echo Spot but not on the Echo Dot (2nd
+  Generation), where the install erases userdata anyway.
+- `unlock fireos5` on the Echo Dot (2nd Generation) waits for the Echo to
+  name itself, as `fireos6` and `stock` do, since the Echo Spot has a
+  `fireos5` too. A Dot names itself on USB in every mode it shows, so only
+  one that shows nothing waits.
+
 ### Fixed
 
 - `unlock --factory-reset` erases what userdata held. TWRP's `twrp wipe data`

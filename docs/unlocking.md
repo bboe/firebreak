@@ -23,7 +23,7 @@ others, and [Back to stock](#back-to-stock-the-stock-target) the `stock` target.
 | amonet-fireos5-fastboot | `unlock_status` is `true`, and `lk_build_desc` is the Fire OS 5 chain's | that chain's TEE and its TWRP, 3.7.0_9-bboe2 on a Dot, then recovery |
 | amonet-fireos5-twrp | recovery, the Fire OS 5 chain's `lk_build_desc`, a `ro.twrp.version` that is not the chain's, `mtp` in `sys.usb.config` | writes the chain's TWRP to `recovery`, reboots into it |
 | amonet-fireos5-bboe-twrp | recovery, the Fire OS 5 chain's `lk_build_desc` and its `ro.twrp.version`, `mtp` in `sys.usb.config` | Fire OS 5.5.5.4, boot and /system patches, Magisk 17.3 |
-| amonet-fireos5-bboe-booted, rooted | `sys.boot_completed` is 1 and `su -c id` answers uid 0; `recovery` hashes as the Fire OS 5 chain's TWRP, or as anything else | the target's state: hides the updater and checks it; another: writes the target's TWRP to `recovery` |
+| amonet-fireos5-bboe-booted, rooted | `sys.boot_completed` is 1 and `id` or `su -c id` answers uid 0; `recovery` hashes as the Fire OS 5 chain's TWRP, or as anything else | the target's state: hides the updater and checks it; another: writes the target's TWRP to `recovery` |
 
 - The four amonet-fireos5 states and stock-fireos5-fastboot are a device's Fire
   OS 5 chain, which only biscuit declares: its LK, the TWRP it installs, that
@@ -46,7 +46,8 @@ others, and [Back to stock](#back-to-stock-the-stock-target) the `stock` target.
 - A rooted Fire OS 6 Dot is on amonet v2.0.0, because Fire OS 6 has no root
   without the unlock. Its root is Magisk's `su`, or an `adbd` that runs as
   root and no `su` at all, which the XDA thread's `boot-root.zip` leaves. So
-  the probe asks both.
+  the probe asks both. A rooted Fire OS 5 is asked both too: the Echo Spot's
+  root is an `adbd` that runs as root, with no `su`.
 - A Dot unlocked with amonet v2.0.0 that boots Fire OS 6 without root also
   answers `unauthorized`, so it reads as stock-booted. amonet v2.0.0 removes
   stock fastboot, and the action-button gesture on an amonet v2.0.0 Dot was
@@ -219,20 +220,22 @@ others, and [Back to stock](#back-to-stock-the-stock-target) the `stock` target.
   one with adb `unauthorized`, where `adb devices -l` gives no model. The
   read took about 0.05 s on macOS and 0.8 s on Windows. radar's strings are
   read from its images, not from a radar.
-- When no USB product names the device and adb answers in a recovery, it asks
-  `ro.product.device`. One radar's TWRP 3.7.0_9-0 gave only `Echo` on USB, so
-  without this a run on it waited for a name that never came.
+- When no USB product names the device and adb answers in a recovery or in
+  Fire OS, it asks `ro.product.device`. One radar's TWRP 3.7.0_9-0 gave only
+  `Echo` on USB, so without this a run on it waited for a name that never
+  came. The Echo Spot's Fire OS 5 gives `Alexa` on USB, so a rooted Spot is
+  named only over adb. An Echo whose adb is `unauthorized` is not asked.
 - A device that matches nothing, or no device, is let through: the checks
   before each write still guard it. The bootrom and the preloader name no
   product, so an Echo that shows no light is left to the bootrom step's own
   check.
-- Two devices can have a target of the same name: `stock`, and the default
-  when no target is named. Then the device found chooses which one runs. Until
-  one is found, the run waits, as it waits for an Echo, and says once that an
-  Echo that shows no light never names one. It never guesses: each unlock
-  writes a preloader made for its own device, and nothing here has run one
-  device's preloader on another. A target name that only one device has is
-  checked as above.
+- Two devices can have a target of the same name: `stock`, `fireos5`,
+  `fireos6`, and the default when no target is named. Then the device found
+  chooses which one runs. Until one is found, the run waits, as it waits for
+  an Echo, and says once that an Echo that shows no light never names one. It
+  never guesses: each unlock writes a preloader made for its own device, and
+  nothing here has run one device's preloader on another. A target name that
+  only one device has is checked as above.
 - An Echo in its bootrom names no device on USB, and carries the answer in
   its own flash: `lk_a` and `lk_b` hold `product`. So where the target name is
   one two devices share, a run that reads `bootrom` reads that bootloader
@@ -1665,6 +1668,7 @@ unlock's, not the stock bytes.
 | target | ends in | stops at |
 | --- | --- | --- |
 | `unlock fireos5` | amonet v1.1.0, TWRP 3.7.0_9-bboe2, rooted Fire OS 5.5.5.4 | amonet-fireos5-bboe-booted |
+| `unlock fireos5 [--factory-reset]` on the Echo Spot | amonet-rook v2.0.0's TWRP, root adb on Fire OS 5.5.6.9 (690918120); its `/system` written only over an older build, or with `--factory-reset` | rooted |
 | `unlock fireos6 [--factory-reset]`, the default | amonet v2.0.1's TWRP, `boot-root.zip` on the Fire OS 6 installed; with `--factory-reset`, or no Fire OS 6 installed, on the default build, 8888, in both slots | unlocked-booted |
 | `stock [BUILD]` | Amazon's Fire OS 6 `BUILD`, the default build when left out, the whole Echo erased | stock-booted |
 
@@ -2585,7 +2589,9 @@ partition tables -- are in [devices.md](devices.md).
 biscuit is where most of the process above was measured, and the only device
 that declares a Fire OS 5 chain. The sections here are that chain: the three
 TWRPs it decides between, the two routes into amonet v1.1.0, and the Fire OS 5
-install it ends in. `unlock fireos5` is biscuit's alone.
+install it ends in. Its `unlock fireos5` is the one route that still roots with
+Magisk, so its install is a `FireOs5Magisk`; the Echo Spot's `unlock fireos5`
+is not.
 
 #### Which TWRP each route needs
 
@@ -2921,9 +2927,12 @@ either amonet v1.1.0 TWRP, and amonet v1.1.0's from v2.0.0's TWRP.
   `sys.usb.config`, and each push gets 3 tries. The same error later, while the
   eMMC writes, is a poor USB connection instead: see
   [Writing Fire OS](#writing-fire-os).
-- This TWRP's `adb shell` returns the exit status, so each device-side step is
-  a pushed script judged by its status. The scripts have `\n` line endings, and
-  every push is read back by md5 on the device.
+- Each device-side step is a pushed script, and it passes only when the output
+  ends with `script-ok`, which the shell echoes last, after the script exits 0
+  and is removed. This TWRP's `adb shell` returns the exit status, but the Echo
+  Spot's install runs the same scripts from amonet-rook's TWRP, so the run does
+  not rely on it. The scripts have `\n` line endings, and every push is read
+  back by md5 on the device.
 - The userdata script unmounts `/sdcard` and `/data`, formats userdata with
   `mke2fs -t ext4 -b 4096 <userdata> <blocks - 256>`, which leaves 1 MiB for
   the crypto footer, then mounts it with `mount -t ext4`. It sets the size,
@@ -4020,3 +4029,79 @@ lost its root, so that one command covers both.
 libusb itself is never bundled: it is a native library, so a run without it
 fails on pyusb's own `NoBackendError`, which `firebreak/mediatek/libusb.py`
 turns into a message naming `brew install libusb`.
+
+### Echo Spot (1st Generation)
+
+rook stays on Fire OS 5: no rook OTA is Fire OS 6. Its unlock is amonet-rook
+v2.0.0, whose fastbrick firebreak sends as it sends biscuit's, and whose TWRP
+the fastbrick leaves in `recovery`. rook declares no Fire OS 5 chain, so the
+probe reads the amonet states for it, and its one target, `unlock fireos5`,
+ends in rooted. It has no `stock` target.
+
+Its root follows the Fire OS 6 routes rather than biscuit's Fire OS 5 one: no
+Magisk, adb locked to the computer's key over USB and Wi-Fi, and the Echo's
+setup kept unless `--factory-reset` asks for an erase.
+
+#### Its install
+
+- The target pins one build, 690918120, the newest Amazon offers, and its OTA
+  from Amazon's CDN. Its MD5 is the one ftvdb records. A rook's boot image
+  matches its `/system`, so the root boot comes from this OTA's `boot.img`,
+  and the run reads `ro.build.version.number` from the Echo's `/system` first.
+- The same build gets no `/system` write. An older build, or a `/system` that
+  reads no build, gets this OTA's `/system` over it with `dd`, as biscuit's
+  install writes 5.5.5.4's. Userdata stays, so the run asks first, as before a
+  Fire OS 6 install over a rooted build. A newer build stops the run before
+  any write: its `/system` does not match the pinned boot image.
+- No lk, TEE or preloader is written. The OTA ships all three, and they are
+  where the unlock lives.
+- `/system` gets biscuit's patch: `init.fosflags.sh` adds adb whatever the FOS
+  flags say and never takes it away, and `etc/hosts` sends the update hosts to
+  127.0.0.1. rook's `init.fosflags.sh` has the same lines as biscuit's.
+- The boot image carries the stock kernel and command line, so SELinux stays
+  Enforcing. Its ramdisk takes four changes:
+  - `sbin/adbd` is Amazon's, with one instruction changed: the `bl` to its
+    FOS-flags root check becomes `mov w0, #1`. `adbd` then keeps root, and
+    `init.rc` starts it with `--root_seclabel=u:r:su:s0`, so `adb shell` runs as
+    uid 0 in `u:r:su:s0`. The call is found by the three instructions in front
+    of it, and an `adbd` that holds no copy, or two, stops the run.
+  - `default.prop` sets `ro.adb.secure=1`, `persist.sys.usb.config=adb` and
+    `service.adb.tcp.port=5555`.
+  - `/adb_keys` holds the computer's key.
+  - The fstab loses `verify`.
+- **The fstab has to lose `verify`.** rook's mounts `/system` with
+  `wait,verify`. Measured on 2026-12-09: the first run wrote the patched
+  `/system` with the fstab unchanged, and `/system` never mounted. adb
+  answered, as `device`, with `exec '/system/bin/sh' failed` 11 s into the
+  boot and still after 2 minutes, so the probe read no-system, as it should.
+  The hand-built root of 2026-12-05 never touched `/system`, so it never met
+  this.
+- Booted Fire OS has no `su`, so hiding the updater runs `pm hide` straight
+  from the root shell.
+- Measured on 2026-12-09, from amonet-rook's TWRP, on a Spot on 690918120: 4
+  steps, 46 s, from the build read to rooted. adb answered 11 s into the boot
+  and the probe read rooted 30 s later. `adb shell` ran as uid 0 in
+  `u:r:su:s0` with SELinux Enforcing, port 5555 gave this computer a root
+  shell over Wi-Fi, and a new key was `unauthorized` over USB and Wi-Fi.
+- Measured on 2026-12-09 with `--factory-reset`, from the same Spot rooted
+  in Fire OS: 6 steps, 9 min 10 s. The run was named over adb, since this
+  Fire OS gives `Alexa` on USB. TWRP came up in 21 s, the wipe took 4 s and
+  the `/system` write 133 s. The first boot showed `Optimizing` on screen,
+  and the probe read rooted 386 s after the reboot, inside the 600 s wait.
+  Root adb, Enforcing and the key lock read as before.
+- Measured on 2026-12-09 with a plain `unlock --force`, on a second Spot in
+  stock fastboot, whose last OTA ran in March 2019 from 628539520's recovery: 7
+  steps, 9 min 02 s. The first fastbrick send was refused and the second passed,
+  13 s for the step, and TWRP came up 27 s later. The build read found an older
+  build, so `/system` was written in 80 s without a wipe. The probe read rooted
+  398 s after the reboot, so a first boot after that write takes as long as one
+  after a wipe. The Spot kept its 3 saved Wi-Fi networks. Root adb, Enforcing,
+  port 5555 and `ro.adb.secure=1` read as before.
+- Measured on 2026-12-09 with `unlock --factory-reset --force`, twice, on that
+  second Spot rooted in Fire OS: 6 steps each. TWRP came up in 21 s, the wipe
+  took 3 s and `/system` 77 s and 78 s. The second run read rooted 366 s after
+  the reboot. `adb shell` gave uid 0 from 30 s on, and `sys.boot_completed`
+  stayed empty until then. The first run read rooted 902 s after the reboot, but
+  this computer was in idle sleep, on battery, for 687 s of that. The run sent
+  no probe while it slept, and read rooted 1 s after it woke. `time.monotonic`
+  on macOS does not count sleep, so the 600 s wait did not end the run.

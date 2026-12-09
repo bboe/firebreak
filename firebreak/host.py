@@ -59,6 +59,7 @@ Then run it again with the new group, which a new login also has:
 
 """  # ruff: ignore[line-too-long]
 PUSH_TRIES = 3
+SCRIPT_OK = "script-ok"
 STORE_PYTHON = (
     "this Python is the Microsoft Store's. Windows keeps the files it writes"
     " under AppData in a private folder that adb and fastboot cannot see, so"
@@ -73,8 +74,9 @@ def adb_script(*, body: str, name: str, work: pathlib.Path) -> bool:
         file.write(body)
     remote = DOT_TEMPORARY_DIRECTORY / "root-step.sh"
     push_checked(local=local, remote=remote)
-    command = f"sh {remote}; s=$?; rm -f {remote}; exit $s"
-    return run(arguments=["adb", "shell", command], timeout=300).returncode == 0
+    command = f"sh {remote}; s=$?; rm -f {remote}; [ $s = 0 ] && echo {SCRIPT_OK}"
+    output = run(arguments=["adb", "shell", command], timeout=300).stdout
+    return output.strip().split(sep="\n")[-1:] == [SCRIPT_OK]
 
 
 def adb_shell(*, command: str, timeout: float = 300) -> str:

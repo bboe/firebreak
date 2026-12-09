@@ -111,7 +111,11 @@ def test_adb_script(*, monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path) 
     )
     asked = answers(
         monkeypatch=monkeypatch,
-        replies=[completed(return_code=0), completed(return_code=1)],
+        replies=[
+            completed(standard_output=f"hi\n{host.SCRIPT_OK}\n"),
+            completed(standard_output="hi\n"),
+            completed(return_code=1, standard_output=f"{host.SCRIPT_OK}\n"[:3]),
+        ],
     )
     assert host.adb_script(body="echo hi\n", name="step.sh", work=tmp_path)
     assert (tmp_path / "step.sh").read_bytes() == b"echo hi\n"
@@ -119,6 +123,7 @@ def test_adb_script(*, monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path) 
         (tmp_path / "step.sh", host.DOT_TEMPORARY_DIRECTORY / "root-step.sh")
     ]
     assert asked[0][:2] == ["adb", "shell"]
+    assert not host.adb_script(body="exit 1\n", name="step.sh", work=tmp_path)
     assert not host.adb_script(body="exit 1\n", name="step.sh", work=tmp_path)
 
 

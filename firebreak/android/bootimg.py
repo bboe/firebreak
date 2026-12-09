@@ -18,20 +18,20 @@ from firebreak.ui import FatalError
 if TYPE_CHECKING:
     import pathlib
 
+ADBD_ROOT_CHECK = re.compile(
+    flags=re.DOTALL,
+    pattern=rb"\x40\x00\x80\x52\xfd\x03\x00\x91\xf3\x0b\x00\xf9(...[\x94-\x97])",
+)
+ADB_PORT = 5555
 COMMAND_LINE_SIZE = 512
 CPIO_HEADER_SIZE = 110
+MOV_W0_1 = b"\x20\x00\x80\x52"
 
 
 def boot_image(*, fireos: pathlib.Path, key: bytes, magisk: pathlib.Path) -> bytes:
-    with zipfile.ZipFile(file=fireos) as archive:
-        stock = archive.read(name="boot.img")
     with zipfile.ZipFile(file=magisk) as archive:
         magiskinit = archive.read(name="arm/magiskinit")
-    kernel_size, ramdisk_size, page = (
-        struct.unpack_from("<I", buffer=stock, offset=offset)[0]
-        for offset in (8, 16, 36)
-    )
-    header = bytearray(stock[:page])
+    header, kernel, files = boot_parts(fireos=fireos)
     command_line = bytes(header[64:576]).split(sep=b"\0")[0]
     command_line += b" androidboot.selinux=permissive"
     if len(command_line) >= COMMAND_LINE_SIZE:
@@ -40,25 +40,14 @@ def boot_image(*, fireos: pathlib.Path, key: bytes, magisk: pathlib.Path) -> byt
             " androidboot.selinux=permissive"
         )
     header[64:576] = command_line.ljust(COMMAND_LINE_SIZE, b"\0")
-    kernel = stock[page : page + kernel_size]
-    start = page + -(-kernel_size // page) * page
-    files = cpio_files(data=gzip.decompress(data=stock[start : start + ramdisk_size]))
     mode, prop = files[b"default.prop"]
     prop = re.sub(pattern=rb"(?m)^ro\.secure=1$", repl=b"ro.secure=0", string=prop)
     prop = re.sub(
         pattern=rb"(?m)^ro\.debuggable=0$", repl=b"ro.debuggable=1", string=prop
     )
-    prop = re.sub(
-        pattern=rb"(?m)^persist\.sys\.usb\.config=.*",
-        repl=b"persist.sys.usb.config=adb",
-        string=prop,
-    )
-    prop = re.sub(pattern=rb"(?m)^ro\.adb\.secure=.*\n?", repl=b"", string=prop)
-    files[b"default.prop"] = (mode, prop.rstrip(b"\n") + b"\nro.adb.secure=1\n")
-    files[b"adb_keys"] = (0o100644, key)
-    for name, (mode, body) in files.items():
-        if name.startswith(b"fstab"):
-            files[name] = (mode, body.replace(b",verify", b"").replace(b"verify,", b""))
+    files[b"default.prop"] = (mode, prop)
+    locked_adb(files=files, key=key, properties=b"")
+    unverified(files=files)
     files[b".backup"] = (0o40000, b"")
     files[b".backup/.magisk"] = (
         0o100000,
@@ -88,6 +77,23 @@ def boot_pack(*, header: bytes | bytearray, kernel: bytes, ramdisk: bytes) -> by
     for part in (kernel, ramdisk):
         image += part.ljust(-(-len(part) // page) * page, b"\0")
     return bytes(image)
+
+
+def boot_parts(
+    *, fireos: pathlib.Path
+) -> tuple[bytearray, bytes, dict[bytes, tuple[int, bytes]]]:
+    with zipfile.ZipFile(file=fireos) as archive:
+        stock = archive.read(name="boot.img")
+    kernel_size, ramdisk_size, page = (
+        struct.unpack_from("<I", buffer=stock, offset=offset)[0]
+        for offset in (8, 16, 36)
+    )
+    start = page + -(-kernel_size // page) * page
+    return (
+        bytearray(stock[:page]),
+        stock[page : page + kernel_size],
+        cpio_files(data=gzip.decompress(data=stock[start : start + ramdisk_size])),
+    )
 
 
 def cpio(*, files: dict[bytes, tuple[int, bytes]]) -> bytes:
@@ -129,6 +135,23 @@ def cpio_files(*, data: bytes) -> dict[bytes, tuple[int, bytes]]:
             return files
         files[name] = (fields[1], body)
     raise FatalError(message="the boot image's ramdisk ends without a cpio trailer")
+
+
+def locked_adb(
+    *, files: dict[bytes, tuple[int, bytes]], key: bytes, properties: bytes
+) -> None:
+    mode, prop = files[b"default.prop"]
+    prop = re.sub(
+        pattern=rb"(?m)^persist\.sys\.usb\.config=.*",
+        repl=b"persist.sys.usb.config=adb",
+        string=prop,
+    )
+    prop = re.sub(pattern=rb"(?m)^ro\.adb\.secure=.*\n?", repl=b"", string=prop)
+    files[b"default.prop"] = (
+        mode,
+        prop.rstrip(b"\n") + b"\nro.adb.secure=1\n" + properties,
+    )
+    files[b"adb_keys"] = (0o100644, key)
 
 
 def magisk_binary(*, magiskinit: bytes) -> bytes:
@@ -197,3 +220,32 @@ def magisk_kernel(*, kernel: bytes) -> bytes:
     image = image.replace(b"skip_initramfs\0", b"want_initramfs\0")
     body = gzip.compress(compresslevel=9, data=image, mtime=0) + stream.unused_data
     return kernel[:4] + struct.pack("<I", len(body)) + kernel[8:512] + body
+
+
+def root_adb_boot(*, fireos: pathlib.Path, key: bytes) -> bytes:
+    header, kernel, files = boot_parts(fireos=fireos)
+    mode, adbd = files[b"sbin/adbd"]
+    files[b"sbin/adbd"] = (mode, root_adbd(adbd=adbd))
+    locked_adb(files=files, key=key, properties=b"service.adb.tcp.port=%d\n" % ADB_PORT)
+    unverified(files=files)
+    return boot_pack(
+        header=header,
+        kernel=kernel,
+        ramdisk=gzip.compress(compresslevel=9, data=cpio(files=files), mtime=0),
+    )
+
+
+def root_adbd(*, adbd: bytes) -> bytes:
+    found = [match.start(1) for match in ADBD_ROOT_CHECK.finditer(adbd)]
+    if len(found) != 1:
+        raise FatalError(
+            message=f"the boot image's adbd has {len(found)} places that match the"
+            " root check firebreak patches, where it needs exactly one"
+        )
+    return adbd[: found[0]] + MOV_W0_1 + adbd[found[0] + len(MOV_W0_1) :]
+
+
+def unverified(*, files: dict[bytes, tuple[int, bytes]]) -> None:
+    for name, (mode, body) in files.items():
+        if name.startswith(b"fstab"):
+            files[name] = (mode, body.replace(b",verify", b"").replace(b"verify,", b""))

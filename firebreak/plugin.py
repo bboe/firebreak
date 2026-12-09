@@ -80,6 +80,7 @@ class Feature(enum.Enum):
 
 @dataclasses.dataclass(frozen=True)
 class FireOs5:
+    build: str
     package: Download
 
 
@@ -109,6 +110,11 @@ class FireOs5Chain:
         if version != self.twrp_version:
             return State.AMONET_FIREOS5_TWRP
         return State.AMONET_FIREOS5_BBOE_TWRP
+
+
+@dataclasses.dataclass(frozen=True)
+class FireOs5Magisk:
+    package: Download
 
 
 @dataclasses.dataclass(frozen=True)
@@ -158,7 +164,7 @@ class ResetBcb:
 class Target:
     device: Device
     goal: enum.Enum
-    installs: FireOs5 | FireOs6
+    installs: FireOs5 | FireOs5Magisk | FireOs6
     name: str
     summary: str
     unlock: Unlock | None

@@ -1,7 +1,7 @@
 """Download what `dot.py create` reads for a device before firebreak runs, or
 keep what a run downloaded into the simulator's cache.
 
-python3 simulator/fetch.py biscuit|donut|radar
+python3 simulator/fetch.py biscuit|donut|radar|rook
 python3 simulator/fetch.py --keep
 """
 
@@ -24,6 +24,7 @@ NEEDS = {
     ),
     "donut": ("kamakiri-donut-v1.0.0.zip",),
     "radar": ("amonet-radar-v1.0.1.zip",),
+    "rook": ("amonet-rook-v2.0.0.zip",),
 }
 SIM_CACHE = (
     pathlib.Path(

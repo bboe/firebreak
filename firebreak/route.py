@@ -44,6 +44,7 @@ from firebreak.fireos import (
     stage_install_fireos,
     stage_install_fireos6,
     stage_install_kamakiri,
+    stage_install_root_adb,
     stage_replace_twrp,
     stage_swap_twrp,
     system_image,
@@ -52,7 +53,7 @@ from firebreak.host import adb_shell, run
 from firebreak.identify import NO_FASTBOOT_DRIVER, DriverWatch, check_target
 from firebreak.kamakiri_step import authorized, kamakiri_step
 from firebreak.mediatek.libusb import ELEVATES
-from firebreak.plugin import FireOs5, FireOs6
+from firebreak.plugin import FireOs5, FireOs5Magisk, FireOs6
 from firebreak.probe import state
 from firebreak.states import State, shown
 from firebreak.stock import ends_in_fastboot, stage_restore, stock_steps
@@ -108,6 +109,7 @@ INSTALLED_FROM = {
         State.AMONET_FIREOS5_BBOE_TWRP,
         State.AMONET_TWRP_BOOT_MOVED,
     }),
+    State.ROOTED: frozenset({State.UNLOCKED_TWRP}),
     State.UNLOCKED_BOOTED: frozenset({State.UNLOCKED_TWRP}),
 }
 KAMAKIRI_REBOOTS = frozenset({State.UNLOCKED_BOOTED, State.BOOTED})
@@ -144,7 +146,7 @@ class Stage:
 
 def bootrom_chain() -> Chain:
     chain = FIREOS5_CHAINS.get(ARGUMENTS.target.device)
-    if chain is not None and isinstance(ARGUMENTS.target.installs, FireOs5):
+    if chain is not None and isinstance(ARGUMENTS.target.installs, FireOs5Magisk):
         return Chain(
             after=stage_fireos5_recovery,
             little_kernel=chain.little_kernel,
@@ -862,6 +864,25 @@ def root() -> None:  # ruff: ignore[complex-structure, too-many-branches, too-ma
         seen = None
 
 
+def root_adb_stages() -> dict[State, Stage]:
+    return {
+        State.UNLOCKED_TWRP: Stage(
+            needs=(
+                FASTBRICKS[ARGUMENTS.target.device].source,
+                ARGUMENTS.target.installs.package,
+            ),
+            run=stage_install_root_adb,
+            steps=None,
+            then=ARGUMENTS.target.goal,
+        ),
+        State.ROOTED: Stage(
+            run=functools.partial(reboot, label="restarting into TWRP"),
+            steps=1,
+            then=State.UNLOCKED_TWRP,
+        ),
+    }
+
+
 def stage_kamakiri() -> bool:
     unlock = KAMAKIRI_UNLOCKS[ARGUMENTS.target.device]
     return kamakiri_step(source=unpack(download=unlock.source), unlock=unlock)
@@ -910,6 +931,8 @@ def stages() -> dict[State, Stage]:
         return table | restore_stages()
     if isinstance(ARGUMENTS.target.installs, FireOs6):
         return table | fireos6_stages()
+    if isinstance(ARGUMENTS.target.installs, FireOs5):
+        return table | root_adb_stages()
     return table | fireos5_stages()
 
 

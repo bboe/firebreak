@@ -8,6 +8,7 @@ import pytest
 import update_checker
 
 from firebreak import __main__ as main
+from firebreak import identify
 from firebreak.devices import BISCUIT, BUILDS, DEFAULTS, RADAR, TARGETS
 
 if TYPE_CHECKING:
@@ -321,6 +322,9 @@ def test_a_target_only_one_device_has_reads_no_bootrom(
     *, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     ran(device=BISCUIT, monkeypatch=monkeypatch)
+    monkeypatch.setattr(
+        name="TARGETS", target=identify, value={BISCUIT: TARGETS[BISCUIT]}
+    )
     monkeypatch.setattr(
         name="bootrom_device", target=main, value=lambda: pytest.fail("read")
     )

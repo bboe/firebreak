@@ -19,6 +19,8 @@ FIREBREAK_SIM_ELEVATES=0 DEVICE=donut START=stock-booted simulator/run.sh OUT un
 DEVICE=donut START=twrp simulator/run.sh OUT stock 8349
 DEVICE=radar START=twrp simulator/run.sh OUT backup BACKUP
 DEVICE=radar simulator/run.sh OUT restore --force BACKUP
+DEVICE=rook simulator/run.sh OUT unlock
+DEVICE=rook STOCK=690917620 simulator/run.sh OUT unlock --force
 uvx --with tox-uv tox -e simulator                # every simulator test
 uvx --with tox-uv tox -e simulator -- -m donut     # one device's
 uvx --with tox-uv tox -e simulator -- -k donut-unlock  # one test
@@ -37,7 +39,9 @@ python3 simulator/trace.py --commands OUT.jsonl  # with the payload commands per
   2022 LK and then installs the default, the Fire OS 5 move, `--factory-reset`,
   which writes Fire OS 6 over userdata, `stock` on a biscuit and a donut, a
   radar backup and its restore, and on a biscuit made on 8146 a `stock` and then
-  an `unlock`, which must take 8888's fastbrick. The entry tests cover the entry
+  an `unlock`, which must take 8888's fastbrick, and on a rook `unlock` from
+stock fastboot, from 690917620, which writes 690918120's `/system`, and with
+`--factory-reset` from TWRP. The entry tests cover the entry
   commands. The two older stocks are there for the 2022 fastbrick, which a start
   on 8349 never reaches. Otherwise which build a route starts from is the unit
   tests' concern, so no test repeats a route per build. The entry tests run
@@ -47,39 +51,37 @@ python3 simulator/trace.py --commands OUT.jsonl  # with the payload commands per
   pytest-xdist's `-n`, each worker adds its name to `FIREBREAK_SIM` and
   `FIREBREAK_SIM_CACHE`, such as `~/.cache/firebreak-sim-gw0`, so each worker
   runs its own Dot.
-- `.github/workflows/simulator.yml` runs them on GitHub's Ubuntu runners in
-  five jobs, all at once: biscuit's entry tests, its Fire OS 5 move, its other
-  routes, donut's tests and radar's. Each job runs its tests with `-n auto`, a
-  Dot per CPU. A job per route took 14 jobs, and a free plan runs 20 at once,
-  so a new test queued behind the others. On 2026-11-29 the five jobs took
-  3m 28s, where 14 took 4m 0s to 4m 12s. A Dot that shares a runner with 3
-  others takes 10% to 30% longer per test. biscuit's 24 tests kept 4 Dots
-  busy for 5 minutes in one job, and the Fire OS 5 move, the longest test,
-  took 209 s next to 3 other Dots, so biscuit's tests run in three jobs. A pull
+- `.github/workflows/simulator.yml` runs them on GitHub's Ubuntu runners in six
+  jobs, all at once: biscuit's entry tests, its Fire OS 5 move, its other
+  routes, donut's tests, radar's and rook's. Each job runs its tests with `-n
+  auto`, a Dot per CPU. A job per route took 14 jobs, and a free plan runs 20 at
+  once, so a new test queued behind the others. On 2026-11-29 the five jobs then
+  run took 3m 28s, where 14 took 4m 0s to 4m 12s. A Dot that shares a runner
+  with 3 others takes 10% to 30% longer per test. biscuit's 24 tests kept 4 Dots
+  busy for 5 minutes in one job, and the Fire OS 5 move, the longest test, took
+  209 s next to 3 other Dots, so biscuit's tests run in three jobs. A pull
   request or a push to main that touches `firebreak/`, `simulator/`,
   `pyproject.toml` or the workflow runs every test, as does a run started by
   hand. It is not a required check, so a slow run never holds up a merge.
   `simulator/fetch.py` first downloads what `dot.py create` reads for the
   device, through firebreak's own `fetch`, which tries the mirror first.
-  firebreak fetches the OTAs itself during the run, into the simulator's
-  cache, and after a passing
-  run `fetch.py --keep` copies each download firebreak names from there into
-  `~/.cache/firebreak`. It skips the files firebreak writes for itself, which
-  would carry one run's state into the next. It copies from each worker's
-  cache. Each job caches
-  `~/.cache/firebreak` under its own key, because a cache cannot change once
-  saved and the jobs fetch different OTAs. A job with no entry of its own
-  starts from another job's for the same device, so it downloads only what
-  that one lacks. The key hashes the workflow and `fetch.py` too, so a new
-  download gets saved. The jobs share the image's layers in GitHub's cache,
-  so the source downloads and the compile run again only when
-  `simulator/Dockerfile` changes. `dot.py create` builds the image itself, but
-  not when `FIREBREAK_SIM_BUILT` is `1`, as the workflow sets it. There its
-  build ran on the builder `setup-buildx-action` makes the default, which has
-  none of GitHub's cache, and built the image again from the start: 47 s to
-  64 s of every job's first `create`, measured on 2026-11-29, for an image it
-  then did not load. A failed job uploads its pytest temporary
-  folder, with every run's log.
+  firebreak fetches the OTAs itself during the run, into the simulator's cache,
+  and after a passing run `fetch.py --keep` copies each download firebreak names
+  from there into `~/.cache/firebreak`. It skips the files firebreak writes for
+  itself, which would carry one run's state into the next. It copies from each
+  worker's cache. Each job caches `~/.cache/firebreak` under its own key,
+  because a cache cannot change once saved and the jobs fetch different OTAs. A
+  job with no entry of its own starts from another job's for the same device, so
+  it downloads only what that one lacks. The key hashes the workflow and
+  `fetch.py` too, so a new download gets saved. The jobs share the image's
+  layers in GitHub's cache, so the source downloads and the compile run again
+  only when `simulator/Dockerfile` changes. `dot.py create` builds the image
+  itself, but not when `FIREBREAK_SIM_BUILT` is `1`, as the workflow sets it.
+  There its build ran on the builder `setup-buildx-action` makes the default,
+  which has none of GitHub's cache, and built the image again from the start: 47
+  s to 64 s of every job's first `create`, measured on 2026-11-29, for an image
+  it then did not load. A failed job uploads its pytest temporary folder, with
+  every run's log.
 - `run.sh` makes a new Dot, runs firebreak, and leaves `OUT.log`, the trace
   (`OUT.jsonl` and `OUT.txt`), a disk snapshot (`OUT.snapshot`) and the raw
   partition table (`OUT.table`: LBA 0 to 33, then the last 33 sectors).
@@ -191,13 +193,27 @@ python3 simulator/trace.py --commands OUT.jsonl  # with the payload commands per
   skips: the unlock from stock took 12 steps with the TEE and the bootloader
   skipped, `--factory-reset` took 14, and the restore from TWRP took 15 with
   the same five skips.
+- `DEVICE=rook` makes an Echo Spot (1st Generation). Its table is the 13
+  partitions read from a Spot's GPT on 2026-12-05, one slot with `lk`,
+  `boot`, `system` and `recovery`, on a 15,273,600-sector disk. Its stock
+  `/system` is a small ext4 with `build.prop`, `etc/hosts` and an
+  `init.fosflags.sh` that holds the two lines firebreak's patch changes. It
+  reads as unlocked when `expdb` holds amonet-rook's kaeru; its fastbrick
+  writes the kit's TZ, LK, kaeru, TEE payload and TWRP and starts TWRP, and
+  the stock LK and the kit's are one build, so `lk_build_desc` does not
+  change. Fire OS boots with adb only when `boot` holds an `adbd` with the
+  `mov w0, #1` where the root check's call was, and `adb_keys`, and
+  `init.fosflags.sh` holds `if true; then`, and no fstab in the ramdisk says
+  `verify`; the shell is then uid 0. Otherwise it boots with adb off, as stock
+  does. Its Fire OS answers on USB only through adb, as `Alexa` does.
 - A donut's `adb reboot recovery` from TWRP starts Fire OS, not TWRP, as it
   did on hardware once, on 2026-11-08, between the two slot installs of an
   `unlock --factory-reset`. From Fire OS it starts TWRP, as it did on
   2026-11-03 and 2026-11-10. kaeru's `fastboot reboot-recovery` starts the
   TWRP in `swdl` from fastboot.
-- `backup` and `restore` run on all three devices. A backup taken from one
-  simulated Echo restores onto another of the same device, since the CID and
+- `backup` and `restore` run on a biscuit, a radar and a donut. A backup
+  taken from one simulated Echo restores onto another of the same device,
+  since the CID and
   serial are fixed. Run on one Echo each on 2026-11-10, `backup` from TWRP,
   then a change, then `restore` and `reboot`, each finished: a biscuit after
   `stock 5.5.5.4`, writing 11 areas; a radar after `stock 4315`, through the
@@ -478,6 +494,8 @@ python3 simulator/trace.py --commands OUT.jsonl  # with the payload commands per
   `/dev/null`, and `X_real` names the partition. `boot_a` and `boot_b` name
   `boot_a_x` and `boot_b_x`, and `boot_X_amonet` names amonet's. With no
   `boot_X_x`, `boot_X` is a link to the missing `by-name/boot_X_x`.
+- amonet-rook's 3.7.0_9-0: `lk`, `tee1` and `tee2` are `/dev/null`, and
+  `X_real` names the partition, as read on a Spot on 2026-12-05.
 - 3.7.0_9-0 and 3.7.0_9-bboe2 (`/sbin/slot-symlinks.sh`): `lk_a`, `lk_b`,
   `tee1`, `tee2`, `tee` and `preloader` are files in `/tmp/ota-decoy`, at
   1, 1, 5, 5, 5 and 4 MiB. `X_real` names each one that was a partition.

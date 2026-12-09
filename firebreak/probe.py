@@ -79,7 +79,7 @@ def probe() -> State:  # ruff: ignore[complex-structure, too-many-return-stateme
             if "uid=0" in adb_shell(command="id; su -c id", timeout=30):
                 return State.UNLOCKED_BOOTED
             return State.STOCK_BOOTED
-        if booted and "uid=0" in adb_shell(command="su -c id", timeout=30):
+        if booted and "uid=0" in adb_shell(command="id; su -c id", timeout=30):
             return rooted()
         return State.BOOTED
     if emos(action="find") == "1":

@@ -19,6 +19,7 @@ from conftest import ADB_KEY
 
 from firebreak import fireos
 from firebreak.devices import BISCUIT, DONUT, RADAR, TARGETS, biscuit
+from firebreak.devices.rook import BUILD, ROOK
 from firebreak.ui import FatalError
 
 if TYPE_CHECKING:
@@ -198,6 +199,52 @@ def pushed(*, monkeypatch: pytest.MonkeyPatch) -> list[tuple[pathlib.Path, str]]
         value=lambda **o: sent.append((o["local"], str(o["remote"]))),
     )
     return sent
+
+
+@pytest.fixture
+def root_adb(
+    *,
+    adb: FakeAdb,
+    monkeypatch: pytest.MonkeyPatch,
+    pushed: list[tuple[pathlib.Path, str]],
+    scripts: dict[str, str],
+    tmp_path: pathlib.Path,
+) -> dict[str, list[object]]:
+    del scripts
+    monkeypatch.setattr(
+        name="target", target=fireos.ARGUMENTS, value=TARGETS[ROOK]["fireos5"]
+    )
+    monkeypatch.setattr(name="factory_reset", target=fireos.ARGUMENTS, value=False)
+    calls: dict[str, list[object]] = {"chain": [], "confirm": [], "system": []}
+    monkeypatch.setattr(
+        name="kaeru_chain", target=fireos, value=lambda **o: calls["chain"].append(o)
+    )
+    monkeypatch.setattr(
+        name="partitions",
+        target=fireos,
+        value=lambda: {"boot": (9, 0, 0), "system": (11, 0, 0)},
+    )
+    monkeypatch.setattr(name="fetch", target=fireos, value=lambda **_: tmp_path)
+    monkeypatch.setattr(
+        name="system_image",
+        target=fireos,
+        value=lambda **_: ([tmp_path / "system.00.gz"], "f" * 32, 8),
+    )
+    monkeypatch.setattr(
+        name="write_system",
+        target=fireos,
+        value=lambda **o: calls["system"].append(o["system"]),
+    )
+    monkeypatch.setattr(
+        name="root_adb_boot", target=fireos, value=lambda **_: b"R" * 5000
+    )
+    monkeypatch.setattr(
+        name="confirm", target=fireos, value=lambda **o: calls["confirm"].append(o)
+    )
+    adb.answers["build-ok"] = [f"mount-ok\nro.build.version.number={BUILD}\nbuild-ok"]
+    adb.answers["wiped-ok"] = ["wiped-ok"]
+    adb.answers["bs=4096 count=2"] = [lambda: md5(data=pushed[-1][0].read_bytes())]
+    return calls
 
 
 @pytest.fixture
@@ -1742,6 +1789,96 @@ def test_magisk_that_does_not_land_stops_the_run(
         fireos.install_magisk(magisk=tmp_path / "magisk.zip", work=tmp_path)
 
 
+def test_root_adb_goes_on_the_build_it_roots_without_writing_system(
+    *,
+    adb: FakeAdb,
+    pushed: list[tuple[pathlib.Path, str]],
+    root_adb: dict[str, list[object]],
+    scripts: dict[str, str],
+) -> None:
+    fireos.stage_install_root_adb()
+    assert root_adb == {
+        "chain": [{"unlock": TARGETS[ROOK]["fireos5"].unlock}],
+        "confirm": [],
+        "system": [],
+    }
+    assert "mount -t ext4 /dev/block/mmcblk0p11" in scripts["system.sh"]
+    assert all(host in scripts["system.sh"] for host in fireos.UPDATE_HOSTS)
+    assert [remote for _, remote in pushed] == ["/tmp/boot.img"]
+    assert "of=/dev/block/mmcblk0p9" in adb.commands(holding="dd if=")[0]
+    assert adb.commands(holding="twrp") == []
+    assert adb.asked[-1] == ["adb", "reboot"]
+    assert fireos.PROGRESS.steps == fireos.PROGRESS.step
+
+
+@pytest.mark.usefixtures("root_adb")
+def test_root_adb_refuses_a_newer_build(*, adb: FakeAdb) -> None:
+    adb.answers["build-ok"] = ["mount-ok\nro.build.version.number=690918220\nbuild-ok"]
+    with pytest.raises(FatalError, match="newer than 690918120"):
+        fireos.stage_install_root_adb()
+    assert adb.commands(holding="dd if=") == []
+
+
+@pytest.mark.usefixtures("root_adb")
+def test_root_adb_stops_when_system_does_not_mount(*, adb: FakeAdb) -> None:
+    adb.answers["build-ok"] = ["build-ok"]
+    with pytest.raises(FatalError, match="did not mount its system"):
+        fireos.stage_install_root_adb()
+    assert not adb.commands(holding="dd ")
+
+
+@pytest.mark.usefixtures("root_adb")
+def test_root_adb_stops_when_system_is_not_patched(*, scripts: dict[str, str]) -> None:
+    scripts["fail"] = "system.sh"
+    with pytest.raises(FatalError, match="patching /system failed"):
+        fireos.stage_install_root_adb()
+
+
+@pytest.mark.usefixtures("root_adb")
+def test_root_adb_stops_when_the_boot_image_does_not_verify(*, adb: FakeAdb) -> None:
+    adb.answers["bs=4096 count=2"] = [""]
+    with pytest.raises(FatalError, match="root adb boot image did not verify"):
+        fireos.stage_install_root_adb()
+    assert ["adb", "reboot"] not in adb.asked
+
+
+@pytest.mark.usefixtures("root_adb")
+def test_root_adb_stops_when_the_build_read_is_cut(*, adb: FakeAdb) -> None:
+    adb.answers["build-ok"] = ["ro.build.version.number=690918120"]
+    with pytest.raises(FatalError, match="did not say which Fire OS build"):
+        fireos.stage_install_root_adb()
+
+
+def test_root_adb_with_a_factory_reset_wipes_and_writes_system(
+    *,
+    adb: FakeAdb,
+    monkeypatch: pytest.MonkeyPatch,
+    root_adb: dict[str, list[object]],
+) -> None:
+    monkeypatch.setattr(name="factory_reset", target=fireos.ARGUMENTS, value=True)
+    fireos.stage_install_root_adb()
+    assert adb.commands(holding="build-ok") == []
+    assert len(adb.commands(holding="twrp format data")) == 1
+    assert root_adb["confirm"] == []
+    assert root_adb["system"] == ["/dev/block/mmcblk0p11"]
+    assert fireos.PROGRESS.steps == fireos.PROGRESS.step
+
+
+@pytest.mark.parametrize(("said", "confirms"), [("690917620", 1), ("", 1)])
+def test_root_adb_writes_system_over_an_older_or_unread_build(
+    *,
+    adb: FakeAdb,
+    confirms: int,
+    root_adb: dict[str, list[object]],
+    said: str,
+) -> None:
+    adb.answers["build-ok"] = [f"mount-ok\nro.build.version.number={said}\nbuild-ok"]
+    fireos.stage_install_root_adb()
+    assert len(root_adb["confirm"]) == confirms
+    assert root_adb["system"] == ["/dev/block/mmcblk0p11"]
+    assert fireos.PROGRESS.steps == fireos.PROGRESS.step
+
+
 def test_staging_that_never_ends_stops_before_the_reboot(
     *, adb: FakeAdb, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -1884,3 +2021,10 @@ def test_the_updater_is_hidden_once(
     adb.answers["dumpsys package"] = answers
     fireos.hide_updater()
     assert len(adb.commands(holding="pm hide " + fireos.UPDATER)) == hides
+
+
+def test_the_updater_is_hidden_without_su_from_a_root_shell(*, adb: FakeAdb) -> None:
+    adb.answers["id"] = ["uid=0(root) gid=0(root)"]
+    adb.answers["dumpsys package"] = ["  User 0: hidden=false", "  User 0: hidden=true"]
+    fireos.hide_updater()
+    assert adb.commands(holding="pm hide") == [f"pm hide {fireos.UPDATER}"]

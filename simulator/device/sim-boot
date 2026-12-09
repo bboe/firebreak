@@ -75,6 +75,8 @@ REPORTS = (
     "WifiConfigSuccess",
     "assetsSuccess",
 )
+ROOK_NULLED = ("lk", "tee1", "tee2")
+ROOT_ADBD = bytes.fromhex("40008052fd030091f30b00f920008052")
 RUN = pathlib.Path("/sim/run")
 HOLDER = RUN / "holder"
 HOLDER_LOG = RUN / "holder.log"
@@ -251,6 +253,8 @@ def enter(*, spec: dict) -> None:
         folder.chmod(mode if spec["uid"] else 0o755)
     if spec.get("twrp") == "v1":
         null_bootloaders()
+    elif spec.get("twrp") == "rook":
+        null_rook_bootloaders()
     elif spec.get("twrp") in {"bboe", "v2"}:
         if spec["twrp"] == "bboe":
             point_boot_at_fire_os()
@@ -299,6 +303,12 @@ def facts(*, spec: dict) -> dict:
         )
         result[f"root_adb_{slot}"] = (RUN / f"root-adb-{slot}").exists()
         result[f"ramdisk_{slot}"] = ramdisk_default(slot=slot)
+    if (BY_NAME / "system").exists():
+        result["system"] = mounted_read(
+            path=BY_NAME / "system",
+            wanted={"build": ("build.prop",), "flags": ("etc/init.fosflags.sh",)},
+        )
+        result["ramdisk"] = ramdisk_facts(path=BY_NAME / "boot")
     result["magisk"] = False
     MOUNT.mkdir(exist_ok=True)
     if not subprocess.run(
@@ -567,6 +577,13 @@ def null_bootloaders() -> None:
         link(path=named, target="/dev/null")
 
 
+def null_rook_bootloaders() -> None:
+    for part in ROOK_NULLED:
+        named = BY_NAME / part
+        link(path=BY_NAME / f"{part}_real", target=named.resolve())
+        link(path=named, target="/dev/null")
+
+
 def point_boot_at_fire_os() -> None:
     for slot in SLOTS:
         named = BY_NAME / f"boot_{slot}"
@@ -610,30 +627,47 @@ def quiet(*, arguments: list[str]) -> None:
 
 def ramdisk_default(*, slot: str) -> str:
     for name in (f"boot_{slot}_x", f"boot_{slot}"):
-        path = BY_NAME / name
-        if not path.exists():
-            continue
-        data = path.read_bytes()
-        if not data.startswith(b"ANDROID!"):
-            continue
-        kernel, ramdisk, page = (
-            struct.unpack_from("<I", data, offset)[0] for offset in (8, 16, 36)
-        )
-        start = page + -(-kernel // page) * page
-        try:
-            archive = gzip.decompress(data[start : start + ramdisk])
-        except (EOFError, OSError):
-            continue
-        offset = 0
-        while archive[offset : offset + 6] == b"070701":
-            size = int(archive[offset + 54 : offset + 62], 16)
-            length = int(archive[offset + 94 : offset + 102], 16)
-            entry = archive[offset + 110 : offset + 109 + length]
-            body = (offset + 110 + length + 3) & ~3
-            if entry == b"default.prop":
-                return archive[body : body + size].decode(errors="replace")
-            offset = (body + size + 3) & ~3
+        files = ramdisk_files(path=BY_NAME / name)
+        if files is not None:
+            return files.get("default.prop", b"").decode(errors="replace")
     return ""
+
+
+def ramdisk_facts(*, path: pathlib.Path) -> dict:
+    files = ramdisk_files(path=path) or {}
+    fstabs = [body for name, body in files.items() if name.startswith("fstab.")]
+    return {
+        "adb_keys": "adb_keys" in files,
+        "adbd_root": ROOT_ADBD in files.get("sbin/adbd", b""),
+        "default": files.get("default.prop", b"").decode(errors="replace"),
+        "verify": any(b"verify" in body for body in fstabs),
+    }
+
+
+def ramdisk_files(*, path: pathlib.Path) -> dict[str, bytes] | None:
+    if not path.exists():
+        return None
+    data = path.read_bytes()
+    if not data.startswith(b"ANDROID!"):
+        return None
+    kernel, ramdisk, page = (
+        struct.unpack_from("<I", data, offset)[0] for offset in (8, 16, 36)
+    )
+    start = page + -(-kernel // page) * page
+    try:
+        archive = gzip.decompress(data[start : start + ramdisk])
+    except (EOFError, OSError):
+        return None
+    files = {}
+    offset = 0
+    while archive[offset : offset + 6] == b"070701":
+        size = int(archive[offset + 54 : offset + 62], 16)
+        length = int(archive[offset + 94 : offset + 102], 16)
+        entry = archive[offset + 110 : offset + 109 + length]
+        body = (offset + 110 + length + 3) & ~3
+        files[entry.decode(errors="replace")] = archive[body : body + size]
+        offset = (body + size + 3) & ~3
+    return files
 
 
 def register() -> None:

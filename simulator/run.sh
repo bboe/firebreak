@@ -1,8 +1,8 @@
 #!/bin/sh
-# Usage: [DEVICE=radar|donut] [START=no-light|twrp|stock-booted|unplugged|fireos5] [STOCK=BUILD] simulator/run.sh OUT TARGET [FLAG...]
+# Usage: [DEVICE=radar|donut|rook] [START=no-light|twrp|stock-booted|unplugged|fireos5] [STOCK=BUILD] simulator/run.sh OUT TARGET [FLAG...]
 # Create a fresh simulated Dot, or with DEVICE=radar an Echo (2nd
-# Generation) and with DEVICE=donut an Echo Dot (3rd Generation), whose
-# button is held into its bootrom when firebreak asks, in stock fastboot or,
+# Generation), with DEVICE=donut an Echo Dot (3rd Generation) and with
+# DEVICE=rook an Echo Spot (1st Generation), whose button is held into its bootrom when firebreak asks, in stock fastboot or,
 # with START=no-light,
 # unplugged with boot0 erased and plugged in when firebreak asks for the
 # short. START=twrp starts it unlocked with amonet v2, in that TWRP, and
@@ -10,8 +10,8 @@
 # START=unplugged leaves that stock Fire OS unplugged until firebreak waits.
 # START=fireos5 runs `unlock fireos5` first, into OUT.fireos5.log, then gives
 # that rooted Fire OS 5.5.5.4 a setup to keep and restarts it.
-# STOCK names the stock Fire OS 6 build the Dot holds, dot.py's default when
-# left out.
+# STOCK names the stock Fire OS build the Dot holds, Fire OS 6 or a Spot's
+# Fire OS 5, dot.py's default when left out.
 # Run firebreak to TARGET with FLAGs, under the simulator's
 # virtualenv and with the simulator first on PATH, and leave
 # OUT.log, OUT.jsonl, OUT.txt, OUT.snapshot and OUT.table. Destroy the Dot

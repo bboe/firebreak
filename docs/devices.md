@@ -1588,8 +1588,9 @@ Eleven LKs here carry commit `6f7225e`, built one after another over 3 hours
 The Echo Spot (1st Generation) of 2017, model `AEORK`. Read on 2026-11-23 from
 all 5 OTAs ftvdb lists: Fire OS 5.5.3.4 of October 2019, and four builds of
 Fire OS 5.5.6.9, of August and November 2025 and August and October 2026.
-ftvdb has no other rook OTA, and none is Fire OS 6. No kit here unlocks it,
-and no route reaches it.
+ftvdb has no other rook OTA, and none is Fire OS 6. amonet-rook v2.0.0
+unlocks it, and `unlock fireos5` roots it on 5.5.6.9-9181, version code
+690918120.
 
 ### Builds
 
@@ -1650,7 +1651,9 @@ read as biscuit's are.
   5.5.3.4 and 1744723968 on every 5.5.6.9 build, and `boot` takes three sizes.
   Each build has its own boot and `/system` hash.
 - rook names one `tee`, so it has 5 rows a build.
-- Nothing here has looked inside a rook, and none has been seen here.
+- One rook has been read here, on 5.5.6.9-9181: its `boot` matched that
+  build's image over the image's length, and its fastboot reported the LK in
+  the first row above.
 
 ## bishop
 

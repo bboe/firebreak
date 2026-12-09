@@ -469,6 +469,10 @@ def usb_devices() -> list:
             "recovery": (0x18D1, 0x4EE2, "Amazon", "Echo"),
             "unauthorized": (MEDIATEK_VENDOR_ID, 0x201C, "MediaTek", "AEORD"),
         },
+        "rook": {
+            "device": (0x1949, 0x0132, "Amazon", "Alexa"),
+            "recovery": (0x18D1, 0xD001, "Amazon", "Echo Spot"),
+        },
     }[state.get("device", "biscuit")].get(mode)
     if found is None:
         return []

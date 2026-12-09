@@ -53,6 +53,7 @@ jobs:
           - { device: biscuit, run: biscuit-routes, select: '-m biscuit -k "not test_an_entry and not fireos5"' }
           - { device: donut, run: donut, select: -m donut }
           - { device: radar, run: radar, select: -m radar }
+          - { device: rook, run: rook, select: -m rook }
 
 name: Simulator
 

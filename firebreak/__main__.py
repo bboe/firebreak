@@ -1,7 +1,7 @@
 """Change the firmware on an Echo Dot (2nd Generation), an Echo (2nd
-Generation) or an Echo Dot (3rd Generation) over USB: unlock it, or return it
-to stock. It discovers what state the Echo is in and moves it toward the
-target.
+Generation), an Echo Dot (3rd Generation) or an Echo Spot (1st Generation)
+over USB: unlock it, or return it to stock. It discovers what state the Echo
+is in and moves it toward the target.
 """
 
 from __future__ import annotations
@@ -46,7 +46,7 @@ from firebreak.entry import (
 )
 from firebreak.host import check_adb, check_python, check_root, check_user
 from firebreak.identify import choices, choose_target
-from firebreak.plugin import FireOs6
+from firebreak.plugin import FireOs5, FireOs6
 from firebreak.restore import restore
 from firebreak.route import root
 from firebreak.support import report, write_test
@@ -87,10 +87,12 @@ The bboe TWRP is a fork of their TWRP tree.
   https://github.com/R0rt1z2/amonet/tree/mt8163-biscuit
   https://xdaforums.com/t/unlock-root-twrp-unbrick-amazon-echo-dot-2nd-gen-2016-biscuit.4761416/
   https://github.com/R0rt1z2/twrp_device_amazon_echo-mt8163
-Rortiz2 also wrote amonet-radar and kamakiri-donut, the unlocks for the Echo
-(2nd Generation) and the Echo Dot (3rd Generation).
+Rortiz2 also wrote amonet-radar, kamakiri-donut and amonet-rook, the unlocks
+for the Echo (2nd Generation), the Echo Dot (3rd Generation) and the Echo Spot
+(1st Generation).
   https://xdaforums.com/t/unlock-root-twrp-unbrick-amazon-echo-2nd-gen-2017-radar.4801290/
   https://xdaforums.com/t/unlock-root-twrp-unbrick-amazon-echo-dot-3rd-gen-2018-donut.4801400/
+  https://xdaforums.com/t/unlock-root-twrp-unbrick-amazon-echo-spot-2017-rook.4754878/
 Rortiz2 takes support for that work.
   https://www.paypal.com/paypalme/R0rt1z2/
   https://ko-fi.com/r0rt1z2
@@ -105,12 +107,6 @@ mtkclient, by bkerler, agrees with two of firebreak's bootrom addresses.
 ftvdb keeps an archive of Fire OS builds.
   https://ftvdb.com/"""
 DEVICES = {device.name: device for device in TARGETS}
-FACTORY_RESETS = {
-    name
-    for targets in TARGETS.values()
-    for name, target in targets.items()
-    if isinstance(target.installs, FireOs6) and target.unlock
-}
 NO_WAIT = "--no-wait"
 NS_VERSION = re.compile(pattern=r"-NS(\d{4})(\d*)_")
 REPORT = "report"
@@ -409,11 +405,13 @@ def cli() -> None:
         device=chosen_device(name=name), name=name, reader=bootrom_device
     )
     ARGUMENTS.factory_reset = options.factory_reset
-    if ARGUMENTS.factory_reset and ARGUMENTS.target.name not in FACTORY_RESETS:
+    if ARGUMENTS.factory_reset and not (
+        isinstance(ARGUMENTS.target.installs, FireOs6 | FireOs5)
+        and ARGUMENTS.target.unlock
+    ):
         raise FatalError(
-            message=f"{ARGUMENTS.target.name} takes no --factory-reset: only"
-            f" {', '.join(sorted(FACTORY_RESETS))} install a Fire OS 6 build to"
-            " erase to."
+            message=f"{ARGUMENTS.target.name} takes no --factory-reset for the"
+            f" {ARGUMENTS.target.device.title}: it erases userdata anyway."
         )
     device = ARGUMENTS.target.device
     if ARGUMENTS.target.name == STOCK:
@@ -481,9 +479,9 @@ def option_parents(*, hidden: bool = False) -> dict[str, argparse.ArgumentParser
         (
             "--factory-reset",
             (
-                "erase userdata and install the target's Fire OS 6 build in both"
-                " slots, where the target otherwise keeps the Echo's Wi-Fi and"
-                " Alexa setup"
+                "erase userdata before the target's install, and on Fire OS 6"
+                " install the target's build in both slots, where the target"
+                " otherwise keeps the Echo's Wi-Fi and Alexa setup"
             ),
         ),
         ("--no-update-check", "do not ask PyPI whether a newer firebreak exists"),

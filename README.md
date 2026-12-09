@@ -1,7 +1,8 @@
 # firebreak
 
 firebreak unlocks and roots an Echo Dot (2nd Generation), an Echo (2nd
-Generation) or an Echo Dot (3rd Generation) over USB, or returns it to stock.
+Generation), an Echo Dot (3rd Generation) or an Echo Spot (1st Generation) over
+USB, or returns it to stock.
 Run it again with another target to move the device. A stopped run picks up
 where it left off.
 
@@ -12,6 +13,7 @@ where it left off.
 > - [Echo Dot (2nd Generation), biscuit](https://xdaforums.com/t/unlock-root-twrp-unbrick-amazon-echo-dot-2nd-gen-2016-biscuit.4761416/)
 > - [Echo (2nd Generation), radar](https://xdaforums.com/t/unlock-root-twrp-unbrick-amazon-echo-2nd-gen-2017-radar.4801290/)
 > - [Echo Dot (3rd Generation), donut](https://xdaforums.com/t/unlock-root-twrp-unbrick-amazon-echo-dot-3rd-gen-2018-donut.4801400/)
+> - [Echo Spot (1st Generation), rook](https://xdaforums.com/t/unlock-root-twrp-unbrick-amazon-echo-spot-2017-rook.4754878/)
 >
 > To support that work:
 >
@@ -142,9 +144,9 @@ usage: firebreak [-h] [--credits] [--no-update-check] [--verbose] [--version]
                  COMMAND ...
 
 Change the firmware on an Echo Dot (2nd Generation), an Echo (2nd
-Generation) or an Echo Dot (3rd Generation) over USB: unlock it, or return it
-to stock. It discovers what state the Echo is in and moves it toward the
-target.
+Generation), an Echo Dot (3rd Generation) or an Echo Spot (1st Generation)
+over USB: unlock it, or return it to stock. It discovers what state the Echo
+is in and moves it toward the target.
 
 positional arguments:
   COMMAND            the command to run, one of those listed below
@@ -190,6 +192,13 @@ commands for the Echo (2nd Generation):
         boot-root.zip's root adb on Fire OS 6 8888, installed over an older
         Fire OS 6 if need be, which keeps the Echo's setup; with
         --factory-reset, Fire OS 6 8888, with the Echo erased.
+
+commands for the Echo Spot (1st Generation):
+  unlock [TARGET], where TARGET is one of:
+    fireos5, the default
+        root adb on Fire OS 5.5.6.9 (690918120), installed over an older
+        Fire OS 5 if need be, which keeps the Echo's setup; with
+        --factory-reset, the Echo erased.
 
 Run it again with another of these to move the Echo there.
 
@@ -260,10 +269,10 @@ and every unlock route, needs nothing beyond the three pinned dependencies.
 
 ### adb after an unlock
 
-An unlocked Echo answers root adb over USB and, on Fire OS 6, over Wi-Fi on
-port 5555. `unlock` lets in only the computer that ran it: the key in that
-computer's `~/.android/adbkey`. Any other computer sees the Echo as
-`unauthorized`. From the computer that ran the unlock:
+An unlocked Echo answers root adb over USB and, on Fire OS 6 and on the Echo
+Spot (1st Generation), over Wi-Fi on port 5555. `unlock` lets in only the
+computer that ran it: the key in that computer's `~/.android/adbkey`. Any other
+computer sees the Echo as `unauthorized`. From the computer that ran the unlock:
 
 ```sh
 adb connect ECHO-IP:5555
@@ -274,9 +283,9 @@ Keep `~/.android/adbkey`. Without it, adb cannot reach rooted Fire OS from
 any computer. TWRP is not locked, so to move to another computer, or after
 losing the key, run `firebreak unlock` from that computer. It asks for the
 button gesture, and the install it does from TWRP lets in that computer's key
-in place of the old one. On Fire OS 5 that install needs `--factory-reset`,
-which erases the Echo's setup: the move that keeps it starts only from a Fire
-OS 5 that lets in the computer's key.
+in place of the old one. On the Echo Dot (2nd Generation)'s Fire OS 5 that
+install needs `--factory-reset`, which erases the Echo's setup: the move that
+keeps it starts only from a Fire OS 5 that lets in the computer's key.
 
 ## Documentation
 
@@ -307,10 +316,13 @@ firebreak automates work that other people did first.
   [that port](https://github.com/R0rt1z2/amonet/tree/mt8163-biscuit), released
   it with TWRP, and keeps its
   [XDA thread](https://xdaforums.com/t/unlock-root-twrp-unbrick-amazon-echo-dot-2nd-gen-2016-biscuit.4761416/).
-  Rortiz2 also wrote amonet-radar and kamakiri-donut, the unlocks for the
-  [Echo (2nd Generation)](https://xdaforums.com/t/unlock-root-twrp-unbrick-amazon-echo-2nd-gen-2017-radar.4801290/)
+  Rortiz2 also wrote amonet-radar, kamakiri-donut and amonet-rook, the unlocks
+  for the
+  [Echo (2nd Generation)](https://xdaforums.com/t/unlock-root-twrp-unbrick-amazon-echo-2nd-gen-2017-radar.4801290/),
+  the
+  [Echo Dot (3rd Generation)](https://xdaforums.com/t/unlock-root-twrp-unbrick-amazon-echo-dot-3rd-gen-2018-donut.4801400/)
   and the
-  [Echo Dot (3rd Generation)](https://xdaforums.com/t/unlock-root-twrp-unbrick-amazon-echo-dot-3rd-gen-2018-donut.4801400/).
+  [Echo Spot (1st Generation)](https://xdaforums.com/t/unlock-root-twrp-unbrick-amazon-echo-spot-2017-rook.4754878/).
   The `bboe` TWRP is a fork of
   [their TWRP tree](https://github.com/R0rt1z2/twrp_device_amazon_echo-mt8163).
   Rortiz2 takes support for that work through

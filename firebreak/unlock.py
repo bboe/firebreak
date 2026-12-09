@@ -138,8 +138,7 @@ def fastbrick_payload(
     return unpack(download=archive), image, archive.name.removesuffix(".zip")
 
 
-def kamakiri_chain() -> None:
-    unlock = KAMAKIRI_UNLOCKS[current_device()]
+def kaeru_chain(*, unlock: Unlock) -> None:
     source = unpack(download=unlock.source)
     part = partitions()
     for step in unlock.plan:
@@ -154,11 +153,16 @@ def kamakiri_chain() -> None:
             local=source / step.image, node=f"{DISK}p{part[step.target][0]}"
         ):
             return
+    device = current_device()
+    how = (
+        "Unplug it, hold the action button, and plug it back in."
+        if device in KAMAKIRI_UNLOCKS
+        else device.fastboot_mode
+    )
     raise FatalError(
         message=f"this {title()} is not unlocked: {KAERU_TARGET} does not hold"
         f" {unlock.name}'s own bootloader, so the recovery it started is one the"
-        " unlock left behind. Nothing was written. Unplug it, hold the action"
-        " button, and plug it back in. " + again()
+        f" unlock left behind. Nothing was written. {how} " + again()
     )
 
 

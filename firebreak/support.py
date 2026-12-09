@@ -21,7 +21,7 @@ from firebreak.host import (
     run,
 )
 from firebreak.identify import identity_lines
-from firebreak.plugin import FireOs5
+from firebreak.plugin import FireOs5, FireOs5Magisk
 from firebreak.probe import probed, state
 from firebreak.report import (
     LISTING_OK,
@@ -337,7 +337,7 @@ def system_image() -> tuple[str, int]:
         return "not read: this run cannot tell which Echo this is", 0
     target = (TARGETS.get(device) or {}).get(FIREOS5)
     installs = target.installs if target else None
-    if not isinstance(installs, FireOs5):
+    if not isinstance(installs, FireOs5Magisk | FireOs5):
         return f"no Fire OS 5 build for the {device.title}, so none is read", 0
     held = CACHE / f"system-{installs.package.sha256[:12]}" / "md5"
     want, needs = system_record(text=held.read_text() if held.is_file() else "")

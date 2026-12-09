@@ -12,8 +12,8 @@ from firebreak.plugin import (
     DeviceConfig,
     FastbootFlash,
     Feature,
-    FireOs5,
     FireOs5Chain,
+    FireOs5Magisk,
     FireOs6,
     ForceFastboot,
     Reboot,
@@ -511,7 +511,7 @@ CONFIG = DeviceConfig(
         Target(
             device=BISCUIT,
             goal=State.AMONET_FIREOS5_BBOE_BOOTED,
-            installs=FireOs5(package=BUILDS["5.5.5.4"]),
+            installs=FireOs5Magisk(package=BUILDS["5.5.5.4"]),
             name=FIREOS5,
             summary="rooted Fire OS 5.5.5.4 on amonet v1.1.0, with TWRP"
             f" {BBOE_TWRP_VERSION}.",

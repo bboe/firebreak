@@ -82,6 +82,22 @@ def test_a_radar_backup_restores_onto_the_echo_it_came_from(
     assert "holds the bytes of" in said, verdict(said=said)
 
 
+@pytest.mark.rook
+def test_a_rook_on_an_older_build_gets_the_pinned_system(
+    *, tmp_path: pathlib.Path
+) -> None:
+    status, said = route(
+        arguments=["unlock", "--force"],
+        device="rook",
+        out=tmp_path / "run",
+        start="fastboot",
+        stock="690917620",
+    )
+    assert status == 0, verdict(said=said)
+    assert "writing build 690918120's /system" in said, verdict(said=said)
+    assert "is rooted: Fire OS 5.5.6.9 (690918120)" in said, verdict(said=said)
+
+
 @pytest.mark.parametrize(
     argnames=("device", "start", "arguments", "wants"),
     argvalues=[
@@ -140,6 +156,22 @@ def test_a_radar_backup_restores_onto_the_echo_it_came_from(
             ("runs stock 8888.",),
             id="donut-stock",
             marks=pytest.mark.donut,
+        ),
+        pytest.param(
+            "rook",
+            "fastboot",
+            ["unlock"],
+            ("unlocking with amonet-rook-v2.0.0", "is rooted: Fire OS 5.5.6.9"),
+            id="rook-unlock",
+            marks=pytest.mark.rook,
+        ),
+        pytest.param(
+            "rook",
+            "twrp",
+            ["unlock", "--factory-reset", "--force"],
+            ("wiping cache and data", "is rooted: Fire OS 5.5.6.9"),
+            id="rook-factory-reset",
+            marks=pytest.mark.rook,
         ),
     ],
 )
