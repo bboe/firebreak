@@ -21,6 +21,7 @@ DEVICE=radar START=twrp simulator/run.sh OUT backup BACKUP
 DEVICE=radar simulator/run.sh OUT restore --force BACKUP
 DEVICE=rook simulator/run.sh OUT restore --force --userdata BACKUP
 DEVICE=rook simulator/run.sh OUT unlock
+DEVICE=rook START=twrp simulator/run.sh OUT stock --force
 DEVICE=rook STOCK=690917620 simulator/run.sh OUT unlock --force
 uvx --with tox-uv tox -e simulator                # every simulator test
 uvx --with tox-uv tox -e simulator -- -m donut     # one device's
@@ -42,8 +43,10 @@ python3 simulator/trace.py --commands OUT.jsonl  # with the payload commands per
   radar backup and its restore, and on a biscuit made on 8146 a `stock` and then
   an `unlock`, which must take 8888's fastbrick, and on a rook `unlock` from
 stock fastboot, from 690917620, which writes 690918120's `/system`, with
-`--factory-reset` from TWRP, and a backup and its `restore --userdata`, which
-must not write boot0. The entry tests cover the entry
+`--factory-reset` from TWRP, a backup and its `restore --userdata`, which
+must not write boot0, and a `stock` from TWRP, which must write boot0's
+second pair before its first and never clear it, then an `unlock` from it. The
+entry tests cover the entry
   commands. The two older stocks are there for the 2022 fastbrick, which a start
   on 8349 never reaches. Otherwise which build a route starts from is the unit
   tests' concern, so no test repeats a route per build. The entry tests run

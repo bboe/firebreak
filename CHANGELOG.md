@@ -12,13 +12,16 @@ This project adheres to [Semantic Versioning](https://semver.org).
   Enforcing, and adb answers over USB and Wi-Fi on port 5555, locked to the
   computer that ran the unlock. It writes that build's `/system` only over an
   older build, so the Echo's setup stays unless `--factory-reset` erases it.
-  The Spot has no `stock` target yet. Its Fire OS gives only `Alexa` on USB,
-  so a run now also asks a Fire OS that answers adb for `ro.product.device`.
+  Its Fire OS gives only `Alexa` on USB, so a run now also asks a Fire OS that
+  answers adb for `ro.product.device`.
 - `restore --userdata` writes back only a backup's userdata, the Echo's
   setup. It leaves boot0, the bootloaders and the partition table as they are,
   so it is safe on an Echo Spot (1st Generation), which has no bootrom path.
   A whole `restore` of a Spot's backup is refused, because it clears boot0
   first.
+- `stock` reaches the Echo Spot (1st Generation): it restores Fire OS 5.5.6.9
+  and never clears boot0. It writes the stock preloader last, the second of
+  boot0's two copies first, so one whole copy is in place at every moment.
 
 ### Changed
 

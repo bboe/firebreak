@@ -7,7 +7,7 @@ import threading
 import time
 from typing import TYPE_CHECKING
 
-from firebreak import recovery, updates
+from firebreak import recovery, stock_one_slot, updates
 from firebreak.bootrom_step import bootrom_step
 from firebreak.cache import (
     MAGISK,
@@ -478,6 +478,17 @@ def remaining(*, start: State, table: dict[State, Stage]) -> int | None:
 
 
 def restore_stages() -> dict[State, Stage]:
+    if not ARGUMENTS.target.device.full_restore:
+        return {
+            twrp: Stage(
+                needs=(ota_build, ARGUMENTS.target.installs.package),
+                passes=TWRPS,
+                run=stock_one_slot.stage_restore,
+                steps=stock_one_slot.STEPS,
+                then=State.STOCK_BOOTED,
+            )
+            for twrp in TWRPS
+        } | reboot_stages()
     bootrom = ARGUMENTS.build in biscuit.BOOTROM_BUILDS
     return {
         twrp: Stage(

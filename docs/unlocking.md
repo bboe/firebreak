@@ -4068,8 +4068,9 @@ turns into a message naming `brew install libusb`.
 rook stays on Fire OS 5: no rook OTA is Fire OS 6. Its unlock is amonet-rook
 v2.0.0, whose fastbrick firebreak sends as it sends biscuit's, and whose TWRP
 the fastbrick leaves in `recovery`. rook declares no Fire OS 5 chain, so the
-probe reads the amonet states for it, and its one target, `unlock fireos5`,
-ends in rooted. It has no `stock` target.
+probe reads the amonet states for it, and its unlock target, `unlock fireos5`,
+ends in rooted. Its `stock` target restores 5.5.6.9 by a route of its own,
+below, because the Spot has no bootrom to fall back on.
 
 Its root follows the Fire OS 6 routes rather than biscuit's Fire OS 5 one: no
 Magisk, adb locked to the computer's key over USB and Wi-Fi, and the Echo's
@@ -4138,3 +4139,56 @@ setup kept unless `--factory-reset` asks for an erase.
   this computer was in idle sleep, on battery, for 687 s of that. The run sent
   no probe while it slept, and read rooted 1 s after it woke. `time.monotonic`
   on macOS does not count sleep, so the 600 s wait did not end the run.
+
+#### Its stock restore
+
+- The target restores one build, 5.5.6.9, from the OTA the unlock pins.
+  `firebreak stock` keys it by its Fire OS version, as biscuit's 5.5.5.4 is
+  keyed.
+- The whole restore clears boot0 first and writes it last, so a stop in between
+  resumes through the bootrom. Most Spots have no bootrom USB download mode, so
+  on a Spot that same stop is a brick. The Spot's restore never clears boot0,
+  and writes the preloader last, over the old one.
+- amonet-rook's LK and TZ are 5.5.6.9's `lk.bin` and `tz.img`, byte for byte,
+  so the preloader is the one bootloader that is not stock. The kit's is built
+  2017-09-27; 5.5.6.9's is built 2022-11-16, the one a Spot held before the
+  unlock.
+- boot0 holds two pairs, each a 2 KiB `EMMC_BOOT` header with its `BRLYT` and a
+  preloader copy. The header at 0x0 points to the copy at 0x1000, and the
+  header at 0x800 points to the copy at 0x41000. The OTA writes them through
+  `boot0hdr0`, `boot0img0`, `boot0hdr1` and `boot0img1`. Read from both Spots'
+  backups: the kit writes both headers and the first copy only, so the first
+  Spot's second copy still held the 2022 preloader. Other data starts at
+  0xfb800, and the restore writes nothing past the second copy.
+- Before the countdown, the run checks the OTA against that layout. Each header
+  must be 2 KiB, begin `EMMC_BOOT`, and hold a `BRLYT` whose boot region starts
+  at its copy's offset and holds the whole copy inside its 256 KiB slot. An OTA
+  that fails any of these, or that lacks one of the three files, writes
+  nothing. The boot image, LK and TEE must also fit their partitions.
+- The restore writes the second pair first, copy then header, and reads each
+  back, then the first pair the same way. So one whole pair is in place at
+  every moment. Whether this bootrom falls back to the second pair is not
+  measured. If it does not, the only writes a stop can brick on are the first
+  pair's, 140,800 bytes with its header. Each copy is padded with 0xff to a
+  whole sector, the erased value between the copies, so the read-back covers
+  whole sectors.
+- Before boot0, every other write is verified: cache and userdata wiped, as
+  `--factory-reset` wipes them, 5.5.6.9's `/system` as the unlock writes it,
+  then `boot`, `tee2`, `lk`, `tee1` and a zeroed `expdb`. Each of these writes
+  leaves a chain that starts: the kit's preloader runs the stock LK and TEE,
+  and with no kaeru in `expdb` the Spot boots locked stock Fire OS. A stopped
+  run says not to reboot all the same, because with kaeru gone the stock LK
+  refuses TWRP, and only the fastbrick reaches TWRP again.
+- `MISC` is not written. amonet's force-fastboot marker there is gone by the
+  time TWRP runs: both Spots' backups read all zeros.
+- `recovery` keeps TWRP. The OTA ships no recovery image, and its `/system`
+  holds `install-recovery.sh` and `recovery-from-boot.p`, which build stock
+  recovery from `boot` on the first boot. This is not yet measured on a Spot:
+  it can be read only from TWRP, and the fastbrick writes TWRP over it.
+- amonet zeroed RPMB. 5.5.6.9's preloader carries the same anti-rollback code
+  as biscuit's stock preloader, which on a biscuit finds the zeroed block, logs
+  `Invalid magic, re-creating...`, and writes its own versions. On a Spot,
+  fastboot after the restore reads anti-rollback PL 0x0005, LK 0x0001 and TEE
+  0x0102, the values that Spot read before its unlock.
+- Like the other Fire OS 5 restores, it ends in fastboot, or with
+  `--end-in-fireos` after the reboot: stock Fire OS 5 on a Spot turns adb off.

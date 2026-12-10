@@ -116,6 +116,37 @@ def test_a_rook_backup_restores_its_userdata_alone(*, tmp_path: pathlib.Path) ->
 
 
 @pytest.mark.rook
+@pytest.mark.usefixtures("simulated")
+def test_a_rook_goes_to_stock_with_its_preloader_last_and_unlocks_again(
+    *, tmp_path: pathlib.Path
+) -> None:
+    created = dot(
+        "create", "--device", "rook", "--runner", str(os.getpid()), "--start", "twrp"
+    )
+    assert created.returncode == 0, created.stdout + created.stderr
+    trace = WORK / "trace.jsonl"
+    said = firebreak(
+        arguments=["stock", "--force"], log=tmp_path / "stock.log", seconds=1800
+    )
+    assert "Stock 5.5.6.9 is written" in said, verdict(said=said)
+    stocked = len(trace.read_bytes())
+    commands = [
+        " ".join(entry.get("argv", []))
+        for entry in map(json.loads, trace.read_text(encoding="utf-8").splitlines())
+    ]
+    boot0 = [
+        command.split("seek=")[1].split()[0]
+        for command in commands
+        if "of=/dev/block/mmcblk0boot0" in command
+    ]
+    assert boot0 == ["520", "4", "8", "0"], verdict(said=said)
+    said = firebreak(arguments=["unlock"], log=tmp_path / "unlock.log", seconds=1800)
+    assert "is rooted: Fire OS 5.5.6.9" in said, verdict(said=said)
+    dot("halt")
+    assert b"fastbrick.img" in trace.read_bytes()[stocked:]
+
+
+@pytest.mark.rook
 def test_a_rook_on_an_older_build_gets_the_pinned_system(
     *, tmp_path: pathlib.Path
 ) -> None:

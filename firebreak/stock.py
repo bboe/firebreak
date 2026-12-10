@@ -240,8 +240,9 @@ def check_twrp(*, device: Device) -> None:
         )
 
 
-def confirm(*, build: str) -> None:
-    passed(message=f"stock partition table built from this {title()}'s own table")
+def confirm(*, build: str, table: bool = True) -> None:
+    if table:
+        passed(message=f"stock partition table built from this {title()}'s own table")
     warn(
         text=f"About to overwrite this {title()}'s bootloaders, system and data with"
         f" stock {build}."

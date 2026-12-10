@@ -17,13 +17,14 @@ from firebreak.plugin import (
     ZeroRpmb,
 )
 from firebreak.states import State
-from firebreak.targets import FIREOS5
+from firebreak.targets import FIREOS5, STOCK
 from firebreak.updates import cdn_ota
 
 BUILD = "690918120"
 FIREOS = cdn_ota(
     path="2026/10/22/9313dd52-baa6-4a57-aaed-986f50deb2fb/update-kindle-rook-304.6.9.0_user_690918120.bin",
     sha256="616db16df6b1b8a94fa756e8aa970dd4f062c61d1d0d816c34807417f85cb5aa",
+    verified=True,
 )
 ROOK = Device(
     fastboot_mode=(
@@ -77,12 +78,25 @@ AMONET_V2_0_0 = Unlock(
     source=SOURCE,
     version="2.0.0",
 )
+VERSION = "5.5.6.9"
 CONFIG = DeviceConfig(
+    builds={VERSION: FIREOS},
+    default_build=VERSION,
     default_target=FIREOS5,
     device=ROOK,
     fastbrick=AMONET_V2_0_0,
+    fireos5_builds=frozenset({VERSION}),
     lk_values=frozenset({"d9a2246-20180702_202914", "c1c79aa-20220824_171625"}),
     targets=(
+        Target(
+            device=ROOK,
+            goal=State.STOCK_BOOTED,
+            installs=FireOs5(build=BUILD, package=FIREOS),
+            name=STOCK,
+            summary=f"Amazon's Fire OS {VERSION} ({BUILD}), which erases the whole"
+            " Echo.",
+            unlock=None,
+        ),
         Target(
             device=ROOK,
             goal=State.ROOTED,

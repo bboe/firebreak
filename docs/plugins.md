@@ -226,9 +226,11 @@ it and is the one route here that still does. rook's is a `FireOs5`, which
 also names the build it roots and roots with Amazon's own `adbd` patched, with
 no Magisk.
 Each device module holds its own targets, biscuit's three, radar's two and
-rook's one, and its default. Every device firebreak can take anywhere has a
-`stock` target, but for rook, which nothing here restores yet; only one it can
-unlock has an unlock target, so crown names no target at all and is not a
+rook's two, and its default. Every device firebreak can take anywhere has a
+`stock` target. rook's is a `FireOs5` with no unlock. A device with
+`full_restore=False` has no bootrom to fall back on, so the route sends its
+`stock` to the Spot's own restore. Only a device
+it can unlock has an unlock target, so crown names no target at all and is not a
 `--device` choice. Their goal states are in
 `firebreak/states.py`, a module outside the devices package, so a device module
 can name a state without the registry's imports forming a cycle. A target's
