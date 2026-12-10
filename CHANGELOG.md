@@ -22,6 +22,11 @@ This project adheres to [Semantic Versioning](https://semver.org).
 
 ### Changed
 
+- `restore` streams each partition the backup holds as one gzip copy into
+  `gunzip | dd` on the Echo, checked in memory first, instead of rebuilding it
+  to a file. A biscuit's whole restore then needs a few MB free rather than
+  3.6 GiB. A TWRP whose stdin cannot carry the stream gets the files as
+  before.
 - `--factory-reset` is refused by target rather than by name, since
   `fireos5` takes it on the Echo Spot but not on the Echo Dot (2nd
   Generation), where the install erases userdata anyway.

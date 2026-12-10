@@ -940,13 +940,26 @@ unlock's, not the stock bytes.
   `stock-<device>-<build>` in the cache, so the two commands share one copy.
   The extract runs every time and keeps each image that checks out, so an
   image cut short by an earlier run is rebuilt, not trusted.
-- The rebuilt areas take as much room on this computer as the whole eMMC, 3.6
-  GiB for a biscuit. `restore` checks for that room before it starts TWRP. On
-  2026-11-09 a Windows host with 1.6 GiB free filled its disk part way through
-  the rebuild. The OTAs the backup names are downloaded before that check, and
-  the check adds each image not yet extracted, at the length the backup
-  gives. So a full disk stops the run before TWRP. The rebuilt areas are
-  deleted when the run ends, whether it wrote them or stopped.
+- A partition the backup holds as one gzip copy, with no OTA image in it, is not
+  rebuilt to a file. Its copy is unpacked in memory, and its size and sha256
+  must match the backup's as for any other area. Then the copy itself is the
+  image: its gzip goes over adb's standard input into `gunzip | dd` on the
+  partition's node, as the `/system` stream does, under [What adb shell
+  carries](#what-adb-shell-carries), and the partition is read back by md5 over
+  the backup's length. A stream that does not end in its marker is sent again,
+  up to three times, from the backup's own file, which the run never deletes. In
+  one biscuit's 8888 backup, read 2026-12-09, that was every partition but
+  `lk_a`, `lk_b` and `tee2`, whose starts matched the OTA.
+- The other areas are rebuilt to files, and those take room on this computer.
+  Before the change above they took as much as the whole eMMC, 3.6 GiB for a
+  biscuit. On 2026-11-09 a Windows host with 1.6 GiB free filled its disk part
+  way through the rebuild. `restore` checks for the room before it starts TWRP.
+  The OTAs the backup names are downloaded before that check, and the check adds
+  each image not yet extracted, at the length the backup gives. So a full disk
+  stops the run before TWRP. A TWRP whose standard input does not carry the
+  probe streams nothing, so then the copies are rebuilt to files too. The room
+  for every area is then checked again in TWRP, before anything is written. The
+  rebuilt areas are deleted when the run ends, whether it wrote them or stopped.
 - The writes go in the order `stock` uses. boot0's header is cleared first,
   for the reason given under [The writes](#the-writes): a run cut part way
   leaves an Echo that its bootrom can reach without opening the case. boot0 is
@@ -984,6 +997,15 @@ unlock's, not the stock bytes.
   of userdata. The rest of the Echo, its build too, stays as it is. Measured on
   an Echo Spot on macOS, 2026-12-09, after two factory resets: 6 min 38 s, the
   Spot's 3 saved Wi-Fi networks back at the next boot.
+- Measured on a biscuit in the Linux container, 2026-12-09: `restore --userdata`
+  of a 1.27 GB userdata held as a 36.5 MB gzip. Streamed, the write took 109 s
+  and the read-back 21 s. The raw push it replaced took 112 s and 21 s on the
+  same Dot. Both wrote at about 11 MB/s, so the eMMC sets the time, not USB. The
+  stream saves the room and the USB traffic, not the time. A whole `restore` on
+  a radar on Linux, 2026-12-09, from its own backup of two days before, took 3
+  min 12 s over 21 steps: boot0's header cleared first, the areas that still
+  held the backup's bytes skipped, cache and userdata streamed in 43 s and 68 s,
+  and boot0 written last. The radar then booted rooted 8888.
 - The run ends in TWRP. `reboot` starts the Echo from there.
 - Measured on a biscuit on Windows, 2026-11-09: a backup, `stock` 5.5.5.4
   over it, then `restore`, which wrote every area back and kept the boot

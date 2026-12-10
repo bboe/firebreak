@@ -25,6 +25,7 @@ KB = b"K" * 2048
 LK = b"L" * 1500
 SYSTEM_TAIL = b"T" * 548
 TABLE = b"G" * 512
+USERDATA = b"U" * 2048
 
 
 @pytest.fixture
@@ -36,6 +37,7 @@ def reached(*, monkeypatch: pytest.MonkeyPatch) -> list[dict]:
         ("identity", lambda: ("G0SERIAL", "cafe")),
         ("attached_serial", lambda: None),
         ("known_device", lambda: RADAR),
+        ("stdin_carries", lambda: False),
         ("twrp_entry", lambda **_: None),
         ("unmount", lambda **_: None),
         ("wait_for_twrp_start", lambda: None),
@@ -132,6 +134,23 @@ def made(*, cache: pathlib.Path, folder: pathlib.Path) -> dict:
     }
     (folder / restore.MANIFEST).write_text(data=json.dumps(manifest))
     return manifest
+
+
+def made_with_userdata(*, folder: pathlib.Path) -> None:
+    manifest = made(cache=restore.CACHE, folder=folder)
+    manifest["areas"].insert(
+        -1,
+        area(
+            extents=[copied(data=USERDATA, folder=folder, name="userdata")],
+            first=56,
+            held=USERDATA,
+            name="userdata",
+            node=f"{twrp.DISK}p4",
+        ),
+    )
+    (folder / restore.MANIFEST).write_text(data=json.dumps(manifest))
+    adb_partitions = "179 3 2 mmcblk0p3\n179 4 2 mmcblk0p4"
+    (folder / "partitions").write_text(data=adb_partitions)
 
 
 def marked(md5: str) -> str:
@@ -285,6 +304,25 @@ def test_reread_needs_the_backup_table_in_the_kernel(*, adb: FakeAdb) -> None:
     assert adb.commands(holding="--rereadpt")
 
 
+def test_restore_counts_every_area_when_the_stream_cannot_run(
+    *, monkeypatch: pytest.MonkeyPatch, reached: list[dict], tmp_path: pathlib.Path
+) -> None:
+    folder = tmp_path / "backup"
+    made_with_userdata(folder=folder)
+    frees = [1 << 30, len(USERDATA) + 1]
+    asked = []
+
+    def usage(_: object) -> types.SimpleNamespace:
+        asked.append(None)
+        return types.SimpleNamespace(free=frees[len(asked) - 1])
+
+    monkeypatch.setattr(name="disk_usage", target=restore.shutil, value=usage)
+    with pytest.raises(FatalError, match="which has 0 MiB free"):
+        restore.restore(directory=str(folder), force=True)
+    assert len(asked) == 2
+    assert not reached
+
+
 def test_restore_counts_the_ota_images_it_has_yet_to_extract(
     *, monkeypatch: pytest.MonkeyPatch, reached: list[dict], tmp_path: pathlib.Path
 ) -> None:
@@ -309,6 +347,28 @@ def test_restore_counts_the_ota_images_it_has_yet_to_extract(
     monkeypatch.setattr(name="twrp_entry", target=restore, value=entered)
     with pytest.raises(FatalError, match="entered TWRP"):
         restore.restore(directory=str(folder), force=True)
+
+
+def test_restore_needs_room_for_a_copy_a_stdin_cannot_carry(
+    *, monkeypatch: pytest.MonkeyPatch, reached: list[dict], tmp_path: pathlib.Path
+) -> None:
+    folder = tmp_path / "backup"
+    made_with_userdata(folder=folder)
+    entered = []
+    monkeypatch.setattr(
+        name="twrp_entry",
+        target=restore,
+        value=lambda **options: entered.append(options),
+    )
+    monkeypatch.setattr(
+        name="disk_usage",
+        target=restore.shutil,
+        value=lambda _: types.SimpleNamespace(free=0),
+    )
+    with pytest.raises(FatalError, match="which has 0 MiB free"):
+        restore.restore(directory=str(folder), force=True, userdata=True)
+    assert entered
+    assert not reached
 
 
 def test_restore_needs_room_to_rebuild_the_backup(
@@ -379,6 +439,50 @@ def test_restore_refuses_another_echo_before_twrp(
     ):
         restore.restore(directory=str(folder), force=True)
     assert not reached
+
+
+def test_restore_stops_on_a_copy_that_does_not_unpack(
+    *, monkeypatch: pytest.MonkeyPatch, reached: list[dict], tmp_path: pathlib.Path
+) -> None:
+    folder = tmp_path / "backup"
+    made_with_userdata(folder=folder)
+    packed = folder / "userdata.gz"
+    packed.write_bytes(data=packed.read_bytes()[:-8] + b"\0" * 8)
+    monkeypatch.setattr(name="stdin_carries", target=restore, value=lambda: True)
+    with pytest.raises(FatalError, match="userdata could not be rebuilt"):
+        restore.restore(directory=str(folder), force=True, userdata=True)
+    assert not reached
+
+
+def test_restore_streams_a_copied_partition_it_checks_in_memory(
+    *,
+    adb: FakeAdb,
+    monkeypatch: pytest.MonkeyPatch,
+    reached: list[dict],
+    tmp_path: pathlib.Path,
+) -> None:
+    folder = tmp_path / "backup"
+    made_with_userdata(folder=folder)
+    adb.answers["/proc/partitions"] = [
+        (folder / "partitions").read_text() + f"\n{restore.READ_OK}"
+    ]
+    monkeypatch.setattr(name="stdin_carries", target=restore, value=lambda: True)
+
+    def unbuilt(**_: object) -> None:
+        raise AssertionError
+
+    monkeypatch.setattr(name="built", target=restore, value=unbuilt)
+    restore.restore(directory=str(folder), force=True, userdata=True)
+    assert [
+        (each["path"], each["number"], each["size"], each["want"]) for each in reached
+    ] == [
+        (
+            folder / "userdata.gz",
+            4,
+            len(USERDATA),
+            hashlib.md5(USERDATA, usedforsecurity=False).hexdigest(),
+        )
+    ]
 
 
 @pytest.mark.parametrize(("device", "named"), [("donut", "donut"), ("radar", "radar")])

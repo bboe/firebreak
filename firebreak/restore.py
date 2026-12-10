@@ -31,6 +31,7 @@ from firebreak.twrp import (
     clear_boot0,
     detect_dd,
     hashed,
+    stdin_carries,
     unmount,
     wait_for_twrp_start,
     write,
@@ -234,6 +235,20 @@ def ota_update(*, extent: dict) -> pathlib.Path:
     )
 
 
+def prepared(
+    *, areas: list[dict], device: Device, folder: pathlib.Path, work: pathlib.Path
+) -> dict[str, pathlib.Path]:
+    carried = stdin_carries()
+    if not carried:
+        roomy(needed=sum(area["size"] for area in areas), work=work)
+    return {
+        area["name"]: unpacked(area=area, folder=folder)
+        if carried and streamable(area=area)
+        else built(area=area, device=device, folder=folder, work=work)
+        for area in areas
+    }
+
+
 def reread(*, areas: list[dict], started: bool = True) -> None:
     unmount(started=started)
     adb_shell(command=f"blockdev --rereadpt {DISK}")
@@ -311,16 +326,13 @@ def restored(
         ota_path(device=manifest["device"], extent=extent): extent["length"]
         for extent in extents
     }
-    needed = sum(area["size"] for area in manifest["areas"]) + sum(
-        length for path, length in pending.items() if not path.is_file()
-    )
-    free = shutil.disk_usage(work).free
-    if free < needed:
-        raise FatalError(
-            message=f"rebuilding the backup takes {needed >> 20} MiB in"
-            f" {work.parent}, which has {free >> 20} MiB free, so nothing was"
-            " written"
+    roomy(
+        needed=sum(
+            area["size"] for area in manifest["areas"] if not streamable(area=area)
         )
+        + sum(length for path, length in pending.items() if not path.is_file()),
+        work=work,
+    )
     twrp_entry(
         force=force,
         named=next(
@@ -344,14 +356,11 @@ def restored(
         )
     detect_dd(asked=adb_shell)
     areas = manifest["areas"]
-    images = {
-        area["name"]: built(area=area, device=device, folder=folder, work=work)
-        for area in areas
-    }
+    images = prepared(areas=areas, device=device, folder=folder, work=work)
     rebuilt = (
         "Every area of the backup" if table is None else f"The backup's {USERDATA}"
     )
-    passed(message=f"{rebuilt} rebuilt to the bytes it read in {work}")
+    passed(message=f"{rebuilt} rebuilt to the bytes it read")
     areas = [
         counted_on(area=area, path=images[IDME]) if area["name"] == IDME else area
         for area in areas
@@ -368,11 +377,49 @@ def restored(
         )
 
 
+def roomy(*, needed: int, work: pathlib.Path) -> None:
+    free = shutil.disk_usage(work).free
+    if free < needed:
+        raise FatalError(
+            message=f"rebuilding the backup takes {needed >> 20} MiB in"
+            f" {work.parent}, which has {free >> 20} MiB free, so nothing was"
+            " written"
+        )
+
+
 def stalled(*, error: subprocess.TimeoutExpired) -> FatalError:
     return FatalError(
         message=f"{' '.join(map(str, error.cmd))} did not finish in"
         f" {error.timeout:.0f} seconds; do not reboot"
     )
+
+
+def streamable(*, area: dict) -> bool:
+    return area["node"].startswith(f"{DISK}p") and [
+        extent["kind"] for extent in area["extents"]
+    ] == ["copy"]
+
+
+def unpacked(*, area: dict, folder: pathlib.Path) -> pathlib.Path:
+    path = folder / area["extents"][0]["file"]
+    sha256 = hashlib.sha256()
+    size = 0
+    try:
+        with gzip.open(filename=path, mode="rb") as source:
+            while chunk := source.read(CHUNK):
+                sha256.update(chunk)
+                size += len(chunk)
+    except (EOFError, OSError, zlib.error) as error:
+        raise FatalError(
+            message=f"{area['name']} could not be rebuilt from the backup"
+            f" ({error!r}), so nothing was written"
+        ) from error
+    if size != area["size"] or sha256.hexdigest() != area["sha256"]:
+        raise FatalError(
+            message=f"{area['name']} does not rebuild to the bytes the backup"
+            " read, so nothing was written"
+        )
+    return path
 
 
 def userdata_written(
@@ -413,6 +460,8 @@ def written(*, area: dict, path: pathlib.Path) -> None:
             number=int(node[len(DISK) + 1 :]),
             path=path,
             sector=area["first"],
+            size=area["size"],
+            want=area["md5"],
         )
         return
     PROGRESS.begin(estimate=estimate, label=label)

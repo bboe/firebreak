@@ -109,7 +109,7 @@ def test_a_rook_backup_restores_its_userdata_alone(*, tmp_path: pathlib.Path) ->
         )
     ]
     assert any(
-        command.startswith("push ") and command.endswith(" /dev/block/mmcblk0p13")
+        "gunzip" in command and "of=/dev/block/mmcblk0p13 " in command
         for command in trace
     ), verdict(said=said)
     assert not [command for command in trace if "mmcblk0boot0" in command]

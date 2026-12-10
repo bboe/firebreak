@@ -29,6 +29,7 @@ AS_ROOT = (
     " belong to root, and on Linux udev rules let a user open the Echo"
 )
 DOT_TEMPORARY_DIRECTORY = pathlib.PurePosixPath("/tmp")  # ruff: ignore[hardcoded-temp-file]
+FEED_CHUNK = 1 << 20
 MORE_THAN_ONE = (
     "more than one Echo on USB: set ANDROID_SERIAL to one's serial (adb"
     " devices lists them)"
@@ -196,6 +197,12 @@ def devices(*, arguments: list[str]) -> str:
     raise FatalError(message=NO_ACCESS + rerun())
 
 
+def fed(*, piece: pathlib.Path, target: BinaryIO) -> None:
+    with piece.open(mode="rb") as source:
+        while chunk := source.read(FEED_CHUNK):
+            target.write(chunk)
+
+
 def getvar(*, name: str, strict: bool = False) -> str:
     try:
         output = run(arguments=["fastboot", "getvar", name], timeout=30).stdout
@@ -351,7 +358,7 @@ def stream(
         def feed() -> None:
             try:
                 for piece in pieces:
-                    process.stdin.write(piece.read_bytes())
+                    fed(piece=piece, target=process.stdin)
             except (OSError, ValueError):
                 pass
             finally:

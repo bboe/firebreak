@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import gzip
+import hashlib
 import os
 import pathlib
 import subprocess
@@ -252,6 +254,29 @@ def partitions() -> dict[str, tuple[int, int, int]]:
     return found
 
 
+def poured(*, label: str, node: str, path: pathlib.Path) -> None:
+    said = ""
+    for attempt in range(PUSH_TRIES):
+        if attempt:
+            reconnect(remote=node)
+        said = stream(
+            arguments=[
+                "adb",
+                "shell",
+                SYSTEM_STREAM.format(
+                    dd=SESSION.dd, no_truncate=no_truncate(), system=node
+                ),
+            ],
+            pieces=[path],
+            timeout=SYSTEM_TIMEOUT,
+        ).stdout.strip()
+        if last_line(said=said) == STREAM_OK:
+            return
+    raise FatalError(
+        message=f"{label} failed {PUSH_TRIES} times; do not reboot:\n{said}"
+    )
+
+
 def push_to_node(*, label: str, node: str, path: pathlib.Path) -> None:
     for attempt in range(PUSH_TRIES):
         pushed = run(arguments=["adb", "push", path, node], timeout=1800)
@@ -383,7 +408,7 @@ def stdin_carries() -> bool:
         if failed:
             say(
                 text="This computer's adb did not carry a 1 KiB probe either way,"
-                " so the image goes over in pieces, which needs no stream."
+                " so each image goes over as a file, which needs no stream."
             )
     return SESSION.carries
 
@@ -468,15 +493,18 @@ def wait_for_twrp_start(
         time.sleep(1)
 
 
-def write(
+def write(  # ruff: ignore[too-many-arguments]
     *,
     estimate: int,
     label: str,
     number: int | None = None,
     path: pathlib.Path,
     sector: int,
+    size: int = 0,
+    want: str = "",
 ) -> None:
-    size = path.stat().st_size
+    packed = path.suffix == ".gz"
+    size = size or path.stat().st_size
     if sector % 8 == 0 and size % 4096 == 0:
         block_size, offset, count = 4096, sector // 8, size // 4096
     else:
@@ -485,14 +513,24 @@ def write(
         f"{SESSION.dd} if={DISK} bs={block_size} skip={offset} count={count}"
         " 2>/dev/null | md5sum"
     )
-    want = digest(kind="md5", path=path)
+    want = want or digest(kind="md5", path=path)
     head = min(size, HEAD_CHECK)
+    if packed:
+        with gzip.open(filename=path, mode="rb") as source:
+            head_md5 = hashlib.md5(source.read(head), usedforsecurity=False)
+        head_want = head_md5.hexdigest()
+    else:
+        head_want = digest(kind="md5", limit=head, path=path)
     PROGRESS.begin(estimate=estimate, label=label)
-    same_head = head == size or hashed(
-        command=f"{SESSION.dd} if={DISK} bs={block_size} skip={offset}"
-        f" count={head // block_size} 2>/dev/null | md5sum",
-        size=head,
-    ) == digest(kind="md5", limit=head, path=path)
+    same_head = (
+        head == size
+        or hashed(
+            command=f"{SESSION.dd} if={DISK} bs={block_size} skip={offset}"
+            f" count={head // block_size} 2>/dev/null | md5sum",
+            size=head,
+        )
+        == head_want
+    )
     if same_head and hashed(command=verify, size=size) == want:
         PROGRESS.end(skipped=True)
         return
@@ -503,7 +541,9 @@ def write(
                 message=f"{DISK}p{number} starts at {start}, not {sector},"
                 " so the running partition table is not the one this expects"
             )
-        push_to_node(label=label, node=f"{DISK}p{number}", path=path)
+        (poured if packed else push_to_node)(
+            label=label, node=f"{DISK}p{number}", path=path
+        )
     else:
         staged_write(block_size=block_size, label=label, offset=offset, path=path)
     flushed, _ = answered(
