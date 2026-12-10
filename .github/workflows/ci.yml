@@ -1,4 +1,14 @@
 jobs:
+  macos:
+    if: ${{ github.event_name == 'push' }}
+    env:
+      TEST_PYTHON: "3.14"
+    name: test (macos-latest, 3.14)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: astral-sh/setup-uv@c18668ad3cf93ea998bef934396af7bb5c839dc7 # v10.2.0
+      - run: uvx --with tox-uv==1.36.1 tox@4.64.9 -e build,test
   pre-commit:
     runs-on: ubuntu-latest
     steps:
@@ -31,7 +41,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { os: macos-latest, python: "3.14" }
           - { os: windows-latest, python: "3.14" }
         os: [ubuntu-latest]
         python: ["3.12", "3.13", "3.14"]
