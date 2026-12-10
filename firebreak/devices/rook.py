@@ -33,6 +33,7 @@ ROOK = Device(
         " cable back in."
     ),
     features=frozenset({Feature.BOOT0, Feature.RPMB}),
+    full_restore=False,
     models=frozenset({"AEORK"}),
     name="rook",
     product="ROOK",

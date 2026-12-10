@@ -19,6 +19,7 @@ FIREBREAK_SIM_ELEVATES=0 DEVICE=donut START=stock-booted simulator/run.sh OUT un
 DEVICE=donut START=twrp simulator/run.sh OUT stock 8349
 DEVICE=radar START=twrp simulator/run.sh OUT backup BACKUP
 DEVICE=radar simulator/run.sh OUT restore --force BACKUP
+DEVICE=rook simulator/run.sh OUT restore --force --userdata BACKUP
 DEVICE=rook simulator/run.sh OUT unlock
 DEVICE=rook STOCK=690917620 simulator/run.sh OUT unlock --force
 uvx --with tox-uv tox -e simulator                # every simulator test
@@ -40,8 +41,9 @@ python3 simulator/trace.py --commands OUT.jsonl  # with the payload commands per
   which writes Fire OS 6 over userdata, `stock` on a biscuit and a donut, a
   radar backup and its restore, and on a biscuit made on 8146 a `stock` and then
   an `unlock`, which must take 8888's fastbrick, and on a rook `unlock` from
-stock fastboot, from 690917620, which writes 690918120's `/system`, and with
-`--factory-reset` from TWRP. The entry tests cover the entry
+stock fastboot, from 690917620, which writes 690918120's `/system`, with
+`--factory-reset` from TWRP, and a backup and its `restore --userdata`, which
+must not write boot0. The entry tests cover the entry
   commands. The two older stocks are there for the 2022 fastbrick, which a start
   on 8349 never reaches. Otherwise which build a route starts from is the unit
   tests' concern, so no test repeats a route per build. The entry tests run

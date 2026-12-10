@@ -38,6 +38,7 @@ class Device:
     device_type_id: str = ""
     fastboot_command: bytes = b""
     fastboot_mode: str = ""
+    full_restore: bool = True
     hardware_code: int | None = None
     layouts: tuple[Layout, ...] = ()
     models: frozenset[str] = frozenset()

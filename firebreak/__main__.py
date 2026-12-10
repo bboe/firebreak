@@ -297,6 +297,12 @@ other commands:
                 help="a directory that backup wrote",
                 metavar="DIRECTORY",
             )
+            made.add_argument(
+                "--userdata",
+                action="store_true",
+                help="write only the userdata partition, which holds the Echo's"
+                " setup, over the partition table it already has",
+            )
         elif name == SURVEY:
             made.add_argument(
                 "otas", help="an Amazon OTA zip", metavar="OTA", nargs="+"
@@ -391,7 +397,10 @@ def cli() -> None:
         REBOOT: reboot_entry,
         REPORT: report,
         RESTORE: functools.partial(
-            restore, directory=options.directory, force=options.force
+            restore,
+            directory=options.directory,
+            force=options.force,
+            userdata=options.userdata,
         ),
         SHORT: short_entry,
         TWRP: functools.partial(twrp_entry, force=options.force),
@@ -565,6 +574,7 @@ def parsed() -> argparse.Namespace:
         ("no_update_check", False),
         ("no_wait", False),
         ("target", None),
+        ("userdata", False),
         ("verbose", False),
     ):
         setattr(options, option, getattr(options, option, None) or default)

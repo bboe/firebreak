@@ -41,6 +41,12 @@ A device whose unlock leaves `misc` as Amazon wrote it says so with
 to put back, and the block the restore writes otherwise is amonet's rather
 than every device's.
 
+A device that a stopped restore would leave with no way back sets
+`full_restore` to false. `restore` then refuses a whole restore of its backup
+before it downloads or writes anything, and takes only `--userdata`. rook sets
+it: a whole restore clears boot0 first, and most Echo Spots have no bootrom
+download mode to come back from that.
+
 A device whose Android does not take `adb reboot bootloader` names the
 bootloader command that reaches its fastboot instead, `fastboot_command`, which
 `firebreak fastboot` writes over the first 32 bytes of `misc` before a plain

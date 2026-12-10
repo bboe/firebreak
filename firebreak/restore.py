@@ -47,6 +47,7 @@ IDME_SIZE_AT = 16
 IDME_VALUE_AT = 28
 IDME_VALUE_MOST = 16
 MANIFEST_KEYS = ("areas", "cid", "device", "serial")
+USERDATA = "userdata"
 
 
 def appended(
@@ -140,6 +141,43 @@ def counted_on(*, area: dict, path: pathlib.Path) -> dict:
     return {**area, "md5": hashlib.md5(image, usedforsecurity=False).hexdigest()}
 
 
+def every_written(
+    *, areas: list[dict], folder: pathlib.Path, force: bool, images: dict
+) -> None:
+    confirm(
+        force=force,
+        what=f"restoring {folder} overwrites every partition of this {title()},"
+        " its boot areas and its partition table",
+    )
+    unmount()
+    PROGRESS.step, PROGRESS.steps = 0, len(areas) + 1
+    PROGRESS.begin(estimate=5, label="clear the preloader header (boot0)")
+    SESSION.boot0_erased = True
+    clear_boot0()
+    order = sorted(
+        areas,
+        key=lambda area: (
+            area["name"] != "gpt-backup",
+            area["name"] != "gpt-primary",
+            area["name"] == "boot0",
+        ),
+    )
+    try:
+        for area in order:
+            written(area=area, path=images[area["name"]])
+            if area["name"] == "gpt-primary":
+                reread(areas=areas)
+    except subprocess.TimeoutExpired as error:
+        raise stalled(error=error) from error
+    SESSION.boot0_erased = False
+    PROGRESS.end()
+    passed(message=f"The {title()} holds the bytes of {folder} again.")
+    say(
+        text="It waits in TWRP. The gaps between partitions were not in the"
+        " backup and are as they were. Run `firebreak reboot` to start it."
+    )
+
+
 def loaded(*, folder: pathlib.Path) -> dict:
     try:
         manifest = json.loads((folder / MANIFEST).read_text())
@@ -196,8 +234,8 @@ def ota_update(*, extent: dict) -> pathlib.Path:
     )
 
 
-def reread(*, areas: list[dict]) -> None:
-    unmount(started=True)
+def reread(*, areas: list[dict], started: bool = True) -> None:
+    unmount(started=started)
     adb_shell(command=f"blockdev --rereadpt {DISK}")
     said = whole(
         marker=READ_OK, said=adb_shell(command=f"cat /proc/partitions; echo {READ_OK}")
@@ -214,24 +252,51 @@ def reread(*, areas: list[dict]) -> None:
     if wrong:
         raise FatalError(
             message="the kernel does not see the backup's partition table, so no"
-            f" partition was written ({', '.join(wrong)}); do not reboot"
+            f" partition was written ({', '.join(wrong)})"
+            + ("; do not reboot" if started else "")
         )
 
 
-def restore(*, directory: str, force: bool) -> None:
+def restore(*, directory: str, force: bool, userdata: bool = False) -> None:
     folder = pathlib.Path(directory)
     manifest = loaded(folder=folder)
+    named = next(
+        (device for device in DEVICES if device.name == manifest["device"]), None
+    )
+    if named and not named.full_restore and not userdata:
+        raise FatalError(
+            message="a whole restore clears boot0 first, and a stop part way"
+            f" would leave this {named.title} with no way back, so nothing was"
+            " written. `restore --userdata` puts back its setup alone"
+        )
+    table = None
+    if userdata:
+        table = manifest["areas"]
+        manifest = {
+            **manifest,
+            "areas": [area for area in table if area["name"] == USERDATA],
+        }
+        if not manifest["areas"]:
+            raise FatalError(
+                message=f"{folder} holds no {USERDATA} partition, so nothing was"
+                " written"
+            )
     work = CACHE / f"restore-{manifest['serial'] or 'unknown'}"
     shutil.rmtree(ignore_errors=True, path=work)
     work.mkdir(parents=True)
     try:
-        restored(folder=folder, force=force, manifest=manifest, work=work)
+        restored(folder=folder, force=force, manifest=manifest, table=table, work=work)
     finally:
         shutil.rmtree(ignore_errors=True, path=work)
 
 
 def restored(
-    *, folder: pathlib.Path, force: bool, manifest: dict, work: pathlib.Path
+    *,
+    folder: pathlib.Path,
+    force: bool,
+    manifest: dict,
+    table: list[dict] | None,
+    work: pathlib.Path,
 ) -> None:
     serial = attached_serial()
     if serial and manifest["serial"] and serial != manifest["serial"]:
@@ -283,46 +348,55 @@ def restored(
         area["name"]: built(area=area, device=device, folder=folder, work=work)
         for area in areas
     }
-    passed(message=f"Every area of the backup rebuilt to the bytes it read in {work}")
+    rebuilt = (
+        "Every area of the backup" if table is None else f"The backup's {USERDATA}"
+    )
+    passed(message=f"{rebuilt} rebuilt to the bytes it read in {work}")
     areas = [
         counted_on(area=area, path=images[IDME]) if area["name"] == IDME else area
         for area in areas
     ]
+    if table is None:
+        every_written(areas=areas, folder=folder, force=force, images=images)
+    else:
+        userdata_written(
+            area=areas[0],
+            folder=folder,
+            force=force,
+            image=images[USERDATA],
+            table=table,
+        )
+
+
+def stalled(*, error: subprocess.TimeoutExpired) -> FatalError:
+    return FatalError(
+        message=f"{' '.join(map(str, error.cmd))} did not finish in"
+        f" {error.timeout:.0f} seconds; do not reboot"
+    )
+
+
+def userdata_written(
+    *,
+    area: dict,
+    folder: pathlib.Path,
+    force: bool,
+    image: pathlib.Path,
+    table: list[dict],
+) -> None:
     confirm(
         force=force,
-        what=f"restoring {folder} overwrites every partition of this {title()},"
-        " its boot areas and its partition table",
+        what=f"restoring {USERDATA} from {folder} overwrites this {title()}'s"
+        " setup and everything else in /data",
     )
     unmount()
-    PROGRESS.step, PROGRESS.steps = 0, len(areas) + 1
-    PROGRESS.begin(estimate=5, label="clear the preloader header (boot0)")
-    SESSION.boot0_erased = True
-    clear_boot0()
-    order = sorted(
-        areas,
-        key=lambda area: (
-            area["name"] != "gpt-backup",
-            area["name"] != "gpt-primary",
-            area["name"] == "boot0",
-        ),
-    )
+    reread(areas=table, started=False)
+    PROGRESS.step, PROGRESS.steps = 0, 1
     try:
-        for area in order:
-            written(area=area, path=images[area["name"]])
-            if area["name"] == "gpt-primary":
-                reread(areas=areas)
+        written(area=area, path=image)
     except subprocess.TimeoutExpired as error:
-        raise FatalError(
-            message=f"{' '.join(map(str, error.cmd))} did not finish in"
-            f" {error.timeout:.0f} seconds; do not reboot"
-        ) from error
-    SESSION.boot0_erased = False
-    PROGRESS.end()
-    passed(message=f"The {title()} holds the bytes of {folder} again.")
-    say(
-        text="It waits in TWRP. The gaps between partitions were not in the"
-        " backup and are as they were. Run `firebreak reboot` to start it."
-    )
+        raise stalled(error=error) from error
+    passed(message=f"The {title()}'s {USERDATA} holds the bytes of {folder} again.")
+    say(text="It waits in TWRP. Run `firebreak reboot` to start it.")
 
 
 def written(*, area: dict, path: pathlib.Path) -> None:

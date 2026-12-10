@@ -83,6 +83,39 @@ def test_a_radar_backup_restores_onto_the_echo_it_came_from(
 
 
 @pytest.mark.rook
+def test_a_rook_backup_restores_its_userdata_alone(*, tmp_path: pathlib.Path) -> None:
+    backup = tmp_path / "backup"
+    status, said = route(
+        arguments=["backup", str(backup)],
+        device="rook",
+        out=tmp_path / "backup-run",
+        start="twrp",
+    )
+    assert status == 0, verdict(said=said)
+    assert "is backed up to" in said, verdict(said=said)
+    status, said = route(
+        arguments=["restore", "--force", "--userdata", str(backup)],
+        device="rook",
+        out=tmp_path / "restore-run",
+        start="fastboot",
+    )
+    assert status == 0, verdict(said=said)
+    assert "userdata holds the bytes of" in said, verdict(said=said)
+    trace = [
+        " ".join(entry.get("argv", []))
+        for entry in map(
+            json.loads,
+            (tmp_path / "restore-run.jsonl").read_text(encoding="utf-8").splitlines(),
+        )
+    ]
+    assert any(
+        command.startswith("push ") and command.endswith(" /dev/block/mmcblk0p13")
+        for command in trace
+    ), verdict(said=said)
+    assert not [command for command in trace if "mmcblk0boot0" in command]
+
+
+@pytest.mark.rook
 def test_a_rook_on_an_older_build_gets_the_pinned_system(
     *, tmp_path: pathlib.Path
 ) -> None:

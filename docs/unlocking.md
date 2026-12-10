@@ -973,6 +973,17 @@ unlock's, not the stock bytes.
   area is pushed to `/tmp` and checked by md5 there before `dd` writes it, and
   a failed push is retried as other pushes are.
 - The gaps between partitions are not written, so they keep what they held.
+- `restore --userdata` writes only userdata, which holds the Echo's setup. It
+  does not clear boot0, and it writes no table, boot area or other partition. So
+  a run cut part way leaves the bootloaders as they were. This is the restore
+  for an Echo with no bootrom path, such as the Echo Spot (1st Generation). A
+  whole restore of a Spot's backup is refused before anything is downloaded or
+  written, until a restore that never clears boot0 exists. The Echo's own table
+  must be the backup's: the run makes the kernel read the table again and checks
+  each partition's size before the write, and the write checks the start sector
+  of userdata. The rest of the Echo, its build too, stays as it is. Measured on
+  an Echo Spot on macOS, 2026-12-09, after two factory resets: 6 min 38 s, the
+  Spot's 3 saved Wi-Fi networks back at the next boot.
 - The run ends in TWRP. `reboot` starts the Echo from there.
 - Measured on a biscuit on Windows, 2026-11-09: a backup, `stock` 5.5.5.4
   over it, then `restore`, which wrote every area back and kept the boot

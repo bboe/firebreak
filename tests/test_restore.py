@@ -334,6 +334,19 @@ def test_restore_needs_room_to_rebuild_the_backup(
     assert not (restore.CACHE / "restore-G0SERIAL").exists()
 
 
+def test_restore_refuses_a_whole_restore_where_boot0_has_no_way_back(
+    *, reached: list[dict], tmp_path: pathlib.Path
+) -> None:
+    folder = tmp_path / "backup"
+    manifest = made(cache=restore.CACHE, folder=folder)
+    manifest["device"] = "rook"
+    (folder / restore.MANIFEST).write_text(data=json.dumps(manifest))
+    with pytest.raises(FatalError, match="restore --userdata"):
+        restore.restore(directory=str(folder), force=True)
+    assert not reached
+    assert not (restore.CACHE / "restore-G0SERIAL").exists()
+
+
 def test_restore_refuses_another_echo(
     *, monkeypatch: pytest.MonkeyPatch, reached: list[dict], tmp_path: pathlib.Path
 ) -> None:
@@ -393,6 +406,56 @@ def test_restore_tells_the_entry_a_donut_backup_s_device(
     with pytest.raises(FatalError, match=f"entered TWRP as {named}"):
         restore.restore(directory=str(folder), force=True)
     assert not reached
+
+
+def test_restore_userdata_needs_a_userdata_partition(
+    *, reached: list[dict], tmp_path: pathlib.Path
+) -> None:
+    folder = tmp_path / "backup"
+    made(cache=restore.CACHE, folder=folder)
+    with pytest.raises(FatalError, match="holds no userdata partition"):
+        restore.restore(directory=str(folder), force=True, userdata=True)
+    assert not reached
+
+
+def test_restore_userdata_stops_on_another_table_with_nothing_written(
+    *, adb: FakeAdb, reached: list[dict], tmp_path: pathlib.Path
+) -> None:
+    folder = tmp_path / "backup"
+    manifest = made(cache=restore.CACHE, folder=folder)
+    manifest["areas"][2]["name"] = restore.USERDATA
+    (folder / restore.MANIFEST).write_text(data=json.dumps(manifest))
+    adb.answers["/proc/partitions"] = [f"179 3 4 mmcblk0p3\n{restore.READ_OK}"]
+    with pytest.raises(FatalError) as raised:
+        restore.restore(directory=str(folder), force=True, userdata=True)
+    assert "no partition was written (userdata)" in str(raised.value)
+    assert "do not reboot" not in str(raised.value)
+    assert not reached
+
+
+def test_restore_userdata_writes_only_userdata_over_the_table_it_checks(
+    *,
+    adb: FakeAdb,
+    monkeypatch: pytest.MonkeyPatch,
+    reached: list[dict],
+    tmp_path: pathlib.Path,
+) -> None:
+    folder = tmp_path / "backup"
+    manifest = made(cache=restore.CACHE, folder=folder)
+    manifest["areas"][2]["name"] = restore.USERDATA
+    (folder / restore.MANIFEST).write_text(data=json.dumps(manifest))
+    adb.answers["/proc/partitions"] = [f"179 3 2 mmcblk0p3\n{restore.READ_OK}"]
+
+    def cleared() -> None:
+        raise AssertionError
+
+    monkeypatch.setattr(name="clear_boot0", target=restore, value=cleared)
+    restore.restore(directory=str(folder), force=True, userdata=True)
+    assert [(each["label"], each["number"], each["sector"]) for each in reached] == [
+        ("write userdata", 3, 48)
+    ]
+    assert adb.commands(holding="--rereadpt")
+    assert not adb.commands(holding="mmcblk0boot0")
 
 
 def test_restore_writes_every_area_with_the_tables_first_and_boot0_last(
