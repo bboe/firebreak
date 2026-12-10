@@ -986,9 +986,9 @@ unlock's, not the stock bytes.
   area is pushed to `/tmp` and checked by md5 there before `dd` writes it, and
   a failed push is retried as other pushes are.
 - The gaps between partitions are not written, so they keep what they held.
-- `restore --userdata` writes only userdata, which holds the Echo's setup. It
-  does not clear boot0, and it writes no table, boot area or other partition. So
-  a run cut part way leaves the bootloaders as they were. This is the restore
+- `restore --only-userdata` writes only userdata, which holds the Echo's setup.
+  It does not clear boot0, and it writes no table, boot area or other partition.
+  So a run cut part way leaves the bootloaders as they were. This is the restore
   for an Echo with no bootrom path, such as the Echo Spot (1st Generation). A
   whole restore of a Spot's backup is refused before anything is downloaded or
   written, until a restore that never clears boot0 exists. The Echo's own table
@@ -997,15 +997,16 @@ unlock's, not the stock bytes.
   of userdata. The rest of the Echo, its build too, stays as it is. Measured on
   an Echo Spot on macOS, 2026-12-09, after two factory resets: 6 min 38 s, the
   Spot's 3 saved Wi-Fi networks back at the next boot.
-- Measured on a biscuit in the Linux container, 2026-12-09: `restore --userdata`
-  of a 1.27 GB userdata held as a 36.5 MB gzip. Streamed, the write took 109 s
-  and the read-back 21 s. The raw push it replaced took 112 s and 21 s on the
-  same Dot. Both wrote at about 11 MB/s, so the eMMC sets the time, not USB. The
-  stream saves the room and the USB traffic, not the time. A whole `restore` on
-  a radar on Linux, 2026-12-09, from its own backup of two days before, took 3
-  min 12 s over 21 steps: boot0's header cleared first, the areas that still
-  held the backup's bytes skipped, cache and userdata streamed in 43 s and 68 s,
-  and boot0 written last. The radar then booted rooted 8888.
+- Measured on a biscuit in the Linux container, 2026-12-09:
+  `restore --only-userdata` of a 1.27 GB userdata held as a 36.5 MB gzip.
+  Streamed, the write took 109 s and the read-back 21 s. The raw push it
+  replaced took 112 s and 21 s on the same Dot. Both wrote at about 11 MB/s, so
+  the eMMC sets the time, not USB. The stream saves the room and the USB
+  traffic, not the time. A whole `restore` on a radar on Linux, 2026-12-09, from
+  its own backup of two days before, took 3 min 12 s over 21 steps: boot0's
+  header cleared first, the areas that still held the backup's bytes skipped,
+  cache and userdata streamed in 43 s and 68 s, and boot0 written last. The
+  radar then booted rooted 8888.
 - The run ends in TWRP. `reboot` starts the Echo from there.
 - Measured on a biscuit on Windows, 2026-11-09: a backup, `stock` 5.5.5.4
   over it, then `restore`, which wrote every area back and kept the boot

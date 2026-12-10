@@ -366,7 +366,7 @@ def test_restore_needs_room_for_a_copy_a_stdin_cannot_carry(
         value=lambda _: types.SimpleNamespace(free=0),
     )
     with pytest.raises(FatalError, match="which has 0 MiB free"):
-        restore.restore(directory=str(folder), force=True, userdata=True)
+        restore.restore(directory=str(folder), force=True, only_userdata=True)
     assert entered
     assert not reached
 
@@ -401,7 +401,7 @@ def test_restore_refuses_a_whole_restore_where_boot0_has_no_way_back(
     manifest = made(cache=restore.CACHE, folder=folder)
     manifest["device"] = "rook"
     (folder / restore.MANIFEST).write_text(data=json.dumps(manifest))
-    with pytest.raises(FatalError, match="restore --userdata"):
+    with pytest.raises(FatalError, match="restore --only-userdata"):
         restore.restore(directory=str(folder), force=True)
     assert not reached
     assert not (restore.CACHE / "restore-G0SERIAL").exists()
@@ -450,7 +450,7 @@ def test_restore_stops_on_a_copy_that_does_not_unpack(
     packed.write_bytes(data=packed.read_bytes()[:-8] + b"\0" * 8)
     monkeypatch.setattr(name="stdin_carries", target=restore, value=lambda: True)
     with pytest.raises(FatalError, match="userdata could not be rebuilt"):
-        restore.restore(directory=str(folder), force=True, userdata=True)
+        restore.restore(directory=str(folder), force=True, only_userdata=True)
     assert not reached
 
 
@@ -472,7 +472,7 @@ def test_restore_streams_a_copied_partition_it_checks_in_memory(
         raise AssertionError
 
     monkeypatch.setattr(name="built", target=restore, value=unbuilt)
-    restore.restore(directory=str(folder), force=True, userdata=True)
+    restore.restore(directory=str(folder), force=True, only_userdata=True)
     assert [
         (each["path"], each["number"], each["size"], each["want"]) for each in reached
     ] == [
@@ -518,7 +518,7 @@ def test_restore_userdata_needs_a_userdata_partition(
     folder = tmp_path / "backup"
     made(cache=restore.CACHE, folder=folder)
     with pytest.raises(FatalError, match="holds no userdata partition"):
-        restore.restore(directory=str(folder), force=True, userdata=True)
+        restore.restore(directory=str(folder), force=True, only_userdata=True)
     assert not reached
 
 
@@ -531,7 +531,7 @@ def test_restore_userdata_stops_on_another_table_with_nothing_written(
     (folder / restore.MANIFEST).write_text(data=json.dumps(manifest))
     adb.answers["/proc/partitions"] = [f"179 3 4 mmcblk0p3\n{restore.READ_OK}"]
     with pytest.raises(FatalError) as raised:
-        restore.restore(directory=str(folder), force=True, userdata=True)
+        restore.restore(directory=str(folder), force=True, only_userdata=True)
     assert "no partition was written (userdata)" in str(raised.value)
     assert "do not reboot" not in str(raised.value)
     assert not reached
@@ -554,7 +554,7 @@ def test_restore_userdata_writes_only_userdata_over_the_table_it_checks(
         raise AssertionError
 
     monkeypatch.setattr(name="clear_boot0", target=restore, value=cleared)
-    restore.restore(directory=str(folder), force=True, userdata=True)
+    restore.restore(directory=str(folder), force=True, only_userdata=True)
     assert [(each["label"], each["number"], each["sector"]) for each in reached] == [
         ("write userdata", 3, 48)
     ]

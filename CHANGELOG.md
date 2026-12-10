@@ -14,7 +14,7 @@ This project adheres to [Semantic Versioning](https://semver.org).
   older build, so the Echo's setup stays unless `--factory-reset` erases it.
   Its Fire OS gives only `Alexa` on USB, so a run now also asks a Fire OS that
   answers adb for `ro.product.device`.
-- `restore --userdata` writes back only a backup's userdata, the Echo's
+- `restore --only-userdata` writes back only a backup's userdata, the Echo's
   setup. It leaves boot0, the bootloaders and the partition table as they are,
   so it is safe on an Echo Spot (1st Generation), which has no bootrom path.
   A whole `restore` of a Spot's backup is refused, because it clears boot0

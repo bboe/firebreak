@@ -272,20 +272,20 @@ def reread(*, areas: list[dict], started: bool = True) -> None:
         )
 
 
-def restore(*, directory: str, force: bool, userdata: bool = False) -> None:
+def restore(*, directory: str, force: bool, only_userdata: bool = False) -> None:
     folder = pathlib.Path(directory)
     manifest = loaded(folder=folder)
     named = next(
         (device for device in DEVICES if device.name == manifest["device"]), None
     )
-    if named and not named.full_restore and not userdata:
+    if named and not named.full_restore and not only_userdata:
         raise FatalError(
             message="a whole restore clears boot0 first, and a stop part way"
             f" would leave this {named.title} with no way back, so nothing was"
-            " written. `restore --userdata` puts back its setup alone"
+            " written. `restore --only-userdata` puts back its setup alone"
         )
     table = None
-    if userdata:
+    if only_userdata:
         table = manifest["areas"]
         manifest = {
             **manifest,

@@ -94,7 +94,7 @@ def test_a_rook_backup_restores_its_userdata_alone(*, tmp_path: pathlib.Path) ->
     assert status == 0, verdict(said=said)
     assert "is backed up to" in said, verdict(said=said)
     status, said = route(
-        arguments=["restore", "--force", "--userdata", str(backup)],
+        arguments=["restore", "--force", "--only-userdata", str(backup)],
         device="rook",
         out=tmp_path / "restore-run",
         start="fastboot",

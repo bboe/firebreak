@@ -19,7 +19,7 @@ FIREBREAK_SIM_ELEVATES=0 DEVICE=donut START=stock-booted simulator/run.sh OUT un
 DEVICE=donut START=twrp simulator/run.sh OUT stock 8349
 DEVICE=radar START=twrp simulator/run.sh OUT backup BACKUP
 DEVICE=radar simulator/run.sh OUT restore --force BACKUP
-DEVICE=rook simulator/run.sh OUT restore --force --userdata BACKUP
+DEVICE=rook simulator/run.sh OUT restore --force --only-userdata BACKUP
 DEVICE=rook simulator/run.sh OUT unlock
 DEVICE=rook START=twrp simulator/run.sh OUT stock --force
 DEVICE=rook STOCK=690917620 simulator/run.sh OUT unlock --force
@@ -43,7 +43,7 @@ python3 simulator/trace.py --commands OUT.jsonl  # with the payload commands per
   radar backup and its restore, and on a biscuit made on 8146 a `stock` and then
   an `unlock`, which must take 8888's fastbrick, and on a rook `unlock` from
 stock fastboot, from 690917620, which writes 690918120's `/system`, with
-`--factory-reset` from TWRP, a backup and its `restore --userdata`, which
+`--factory-reset` from TWRP, a backup and its `restore --only-userdata`, which
 must not write boot0, and a `stock` from TWRP, which must write boot0's
 second pair before its first and never clear it, then an `unlock` from it. The
 entry tests cover the entry

@@ -298,7 +298,7 @@ other commands:
                 metavar="DIRECTORY",
             )
             made.add_argument(
-                "--userdata",
+                "--only-userdata",
                 action="store_true",
                 help="write only the userdata partition, which holds the Echo's"
                 " setup, over the partition table it already has",
@@ -400,7 +400,7 @@ def cli() -> None:
             restore,
             directory=options.directory,
             force=options.force,
-            userdata=options.userdata,
+            only_userdata=options.only_userdata,
         ),
         SHORT: short_entry,
         TWRP: functools.partial(twrp_entry, force=options.force),
@@ -573,8 +573,8 @@ def parsed() -> argparse.Namespace:
         ("force", False),
         ("no_update_check", False),
         ("no_wait", False),
+        ("only_userdata", False),
         ("target", None),
-        ("userdata", False),
         ("verbose", False),
     ):
         setattr(options, option, getattr(options, option, None) or default)
