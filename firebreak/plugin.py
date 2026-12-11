@@ -40,6 +40,7 @@ class Device:
     fastboot_mode: str = ""
     full_restore: bool = True
     hardware_code: int | None = None
+    hides_updater: bool = True
     layouts: tuple[Layout, ...] = ()
     models: frozenset[str] = frozenset()
     named_by_bootloader: bool = True

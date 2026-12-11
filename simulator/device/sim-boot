@@ -229,6 +229,7 @@ def enter(*, spec: dict) -> None:
     values = dict(spec["props"])
     if spec["flavor"] in DATA_FLAVORS:
         mount_data()
+    expose_hosts(flavor=spec["flavor"])
     version = values.get("ro.build.version.name", "")
     if spec["flavor"] == "fire-os-5" and version.startswith("Fire OS 5.5.5.4 "):
         values["com.amazon.csm2puffin.INIT"] = stage_setup()
@@ -259,6 +260,15 @@ def enter(*, spec: dict) -> None:
         if spec["twrp"] == "bboe":
             point_boot_at_fire_os()
         make_decoys()
+
+
+def expose_hosts(*, flavor: str) -> None:
+    if flavor != "fire-os-5" or not (BY_NAME / "system").exists():
+        return
+    read = mounted_read(path=BY_NAME / "system", wanted={"hosts": ("etc/hosts",)})
+    hosts = pathlib.Path("/system/etc/hosts")
+    hosts.parent.mkdir(exist_ok=True, parents=True)
+    hosts.write_text(read["hosts"] if read else "", encoding="utf-8")
 
 
 def facts(*, spec: dict) -> dict:

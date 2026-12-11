@@ -4111,8 +4111,25 @@ setup kept unless `--factory-reset` asks for an erase.
   boot and still after 2 minutes, so the probe read no-system, as it should.
   The hand-built root of 2026-12-05 never touched `/system`, so it never met
   this.
-- Booted Fire OS has no `su`, so hiding the updater runs `pm hide` straight
-  from the root shell.
+- The updater, `com.amazon.device.software.ota`, stays visible on a Spot, and
+  a Spot that an older run hid gets it back with `pm unhide`. The hosts file
+  alone blocks updates, so the run first reads `/system/etc/hosts`, and
+  shows the updater only where every update host points at 127.0.0.1. A
+  rooted Spot can reach the goal without this run's `/system` write, rooted by
+  hand for one, and it keeps the updater hidden.
+- Setup's `forcedOta` step binds the updater's `OtaService` each time setup
+  reaches it, and a hidden updater fails the bind. Setup then reads a network
+  error and goes back to its Wi-Fi screen, so a Spot that was never set up
+  could not finish. No marker is kept once the step passes: setup asks again
+  on its next run, which can come long after the unlock, so the updater
+  cannot be shown for setup and hidden again inside a run.
+- Measured on 2026-12-10, on a Spot on rooted 690918120 that had never
+  finished setup: with the updater hidden, setup logged `Failed to bind to the
+  OTA service` and looped to Wi-Fi. Unhidden, with the hosts file unchanged,
+  each check failed with `ECONNREFUSED` at `softwareupdates.amazon.com`, setup
+  logged `No forced OTA is available for this device` and went on, and
+  nothing was downloaded. The updater's code names that host for its check,
+  and no other update host.
 - Measured on 2026-12-09, from amonet-rook's TWRP, on a Spot on 690918120: 4
   steps, 46 s, from the build read to rooted. adb answered 11 s into the boot
   and the probe read rooted 30 s later. `adb shell` ran as uid 0 in

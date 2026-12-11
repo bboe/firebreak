@@ -35,6 +35,7 @@ ROOK = Device(
     ),
     features=frozenset({Feature.BOOT0, Feature.RPMB}),
     full_restore=False,
+    hides_updater=False,
     models=frozenset({"AEORK"}),
     name="rook",
     product="ROOK",

@@ -559,10 +559,19 @@ def test_an_updater_hidden_on_a_later_try_waits_twice_as_long_each_time(
         *["  User 0: hidden=false"] * 3,
         "  User 0: hidden=true",
     ]
-    fireos.hide_updater()
+    fireos.set_updater_hidden(hidden=True)
     assert len(adb.commands(holding="pm hide " + fireos.UPDATER)) == 3
     assert slept == [1, 2]
     assert capsys.readouterr().out.count("not hidden yet") == 1
+
+
+def test_an_updater_that_stays_hidden_says_setup_cannot_finish(
+    *, adb: FakeAdb, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    clock(monkeypatch=monkeypatch)
+    adb.answers["dumpsys package"] = ["  User 0: hidden=true"]
+    with pytest.raises(FatalError, match=r"is not shown; .* setup cannot finish"):
+        fireos.set_updater_hidden(hidden=False)
 
 
 def test_an_updater_that_stays_visible_stops_the_run_after_a_minute(
@@ -571,7 +580,7 @@ def test_an_updater_that_stays_visible_stops_the_run_after_a_minute(
     slept = clock(monkeypatch=monkeypatch)
     adb.answers["dumpsys package"] = ["  User 0: hidden=false"]
     with pytest.raises(FatalError, match="is not hidden"):
-        fireos.hide_updater()
+        fireos.set_updater_hidden(hidden=True)
     assert slept == [1, 2, 4, 8, 16, 29]
     assert len(adb.commands(holding="pm hide " + fireos.UPDATER)) == 7
 
@@ -1701,7 +1710,9 @@ def test_leaving_fire_os_5_confirms_before_it_hides_or_clears_unless_reset(
     monkeypatch.setattr(name="factory_reset", target=fireos.ARGUMENTS, value=reset)
     done: list[str] = []
     monkeypatch.setattr(
-        name="hide_updater", target=fireos, value=lambda: done.append("hide")
+        name="set_updater_hidden",
+        target=fireos,
+        value=lambda **_: done.append("hide"),
     )
     monkeypatch.setattr(
         name="confirm", target=fireos, value=lambda **_: done.append("confirm")
@@ -2009,6 +2020,39 @@ def test_the_system_image_fills_the_gaps_between_ranges_with_zeros() -> None:
 
 
 @pytest.mark.parametrize(
+    ("hosts", "blocked"),
+    [
+        (
+            [
+                "127.0.0.1\t\t    localhost",
+                *(f"127.0.0.1 {h}" for h in fireos.UPDATE_HOSTS),
+                fireos.HOSTS_OK,
+            ],
+            True,
+        ),
+        (
+            [*(f"127.0.0.1 {h}" for h in fireos.UPDATE_HOSTS[1:]), fireos.HOSTS_OK],
+            False,
+        ),
+        ([f"127.0.0.1 {h}" for h in fireos.UPDATE_HOSTS], False),
+    ],
+)
+def test_the_update_hosts_count_as_blocked_only_when_all_point_home(
+    *, adb: FakeAdb, blocked: bool, hosts: list[str]
+) -> None:
+    adb.answers["/system/etc/hosts"] = ["\n".join(hosts)]
+    assert fireos.update_hosts_blocked() is blocked
+
+
+def test_the_updater_hidden_by_an_older_run_is_shown_again(*, adb: FakeAdb) -> None:
+    adb.answers["id"] = ["uid=0(root) gid=0(root)"]
+    adb.answers["dumpsys package"] = ["  User 0: hidden=true", "  User 0: hidden=false"]
+    fireos.set_updater_hidden(hidden=False)
+    assert adb.commands(holding="pm unhide") == [f"pm unhide {fireos.UPDATER}"]
+    assert not adb.commands(holding="pm hide")
+
+
+@pytest.mark.parametrize(
     ("answers", "hides"),
     [
         (["  User 0: installed=true hidden=true"], 0),
@@ -2019,12 +2063,12 @@ def test_the_updater_is_hidden_once(
     *, adb: FakeAdb, answers: list[str], hides: int
 ) -> None:
     adb.answers["dumpsys package"] = answers
-    fireos.hide_updater()
+    fireos.set_updater_hidden(hidden=True)
     assert len(adb.commands(holding="pm hide " + fireos.UPDATER)) == hides
 
 
 def test_the_updater_is_hidden_without_su_from_a_root_shell(*, adb: FakeAdb) -> None:
     adb.answers["id"] = ["uid=0(root) gid=0(root)"]
     adb.answers["dumpsys package"] = ["  User 0: hidden=false", "  User 0: hidden=true"]
-    fireos.hide_updater()
+    fireos.set_updater_hidden(hidden=True)
     assert adb.commands(holding="pm hide") == [f"pm hide {fireos.UPDATER}"]

@@ -225,7 +225,11 @@ def test_a_rook_on_an_older_build_gets_the_pinned_system(
             "rook",
             "fastboot",
             ["unlock"],
-            ("unlocking with amonet-rook-v2.0.0", "is rooted: Fire OS 5.5.6.9"),
+            (
+                "unlocking with amonet-rook-v2.0.0",
+                "is rooted: Fire OS 5.5.6.9",
+                "the update hosts blocked",
+            ),
             id="rook-unlock",
             marks=pytest.mark.rook,
         ),

@@ -47,6 +47,13 @@ before it downloads or writes anything, and takes only `--only-userdata`. rook
 sets it: a whole restore clears boot0 first, and most Echo Spots have no bootrom
 download mode to come back from that.
 
+A device whose setup needs Amazon's updater sets `hides_updater` to false. Its
+rooted run then leaves `com.amazon.device.software.ota` visible, and shows it
+again where an older run hid it, so its update block is the hosts file alone.
+A device whose hosts file does not point every update host at 127.0.0.1 keeps
+it hidden.
+rook sets it: its setup will not finish while the updater is hidden.
+
 A device whose Android does not take `adb reboot bootloader` names the
 bootloader command that reaches its fastboot instead, `fastboot_command`, which
 `firebreak fastboot` writes over the first 32 bytes of `misc` before a plain

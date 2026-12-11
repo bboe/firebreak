@@ -2,6 +2,17 @@
 
 This project adheres to [Semantic Versioning](https://semver.org).
 
+## Unreleased
+
+### Fixed
+
+- An unlocked Echo Spot (1st Generation) that was never set up can finish
+  Fire OS setup. Setup's update step needs Amazon's updater, which the unlock
+  hid, so setup looped back to Wi-Fi with a network error. The Spot's updater
+  now stays visible, and `unlock` shows it again on a Spot that 1.9.0 hid.
+  The hosts file still blocks every update, and a Spot whose hosts file does
+  not keeps the updater hidden.
+
 ## 1.9.0 - 2026-12-10
 
 ### Added

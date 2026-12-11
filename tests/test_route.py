@@ -9,6 +9,7 @@ import pytest
 from firebreak import fireos, identify, route, stock, twrp, unlock
 from firebreak.devices import BISCUIT, DONUT, RADAR, TARGETS, biscuit, radar
 from firebreak.devices.biscuit import BUILDS
+from firebreak.devices.rook import ROOK
 from firebreak.plugin import Author, ClearBoot0Header, Device
 
 
@@ -61,7 +62,9 @@ class Run:
             value=lambda **o: self.fetched.append(o["download"].name),
         )
         monkeypatch.setattr(name="cache_note", target=route, value=lambda: None)
-        monkeypatch.setattr(name="hide_updater", target=route, value=lambda: None)
+        monkeypatch.setattr(
+            name="set_updater_hidden", target=route, value=lambda **_: None
+        )
         monkeypatch.setattr(
             name="adb_shell", target=route, value=lambda **o: self.said[o["command"]]
         )
@@ -1120,6 +1123,34 @@ def test_a_short_run_takes_the_chain_its_target_wants(*, run: Run) -> None:
     assert route.bootrom_chain().unlock is biscuit.UNLOCK_V2_FROM_BOOTROM
     run.target(build="8149", name="stock")
     assert route.bootrom_chain().unlock is biscuit.UNLOCK_V2_FROM_BOOTROM
+
+
+@pytest.mark.parametrize(
+    ("blocked", "said_blocked"),
+    [(True, "the update hosts blocked"), (False, f"{fireos.UPDATER} hidden")],
+)
+def test_a_spot_at_its_goal_shows_its_updater_only_behind_the_hosts_block(
+    *,
+    blocked: bool,
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+    run: Run,
+    said_blocked: str,
+) -> None:
+    hidden: list[bool] = []
+    monkeypatch.setattr(
+        name="set_updater_hidden",
+        target=route,
+        value=lambda **o: hidden.append(o["hidden"]),
+    )
+    monkeypatch.setattr(
+        name="update_hosts_blocked", target=route, value=lambda: blocked
+    )
+    run.target(device=ROOK, name="fireos5")
+    run.states = [route.State.ROOTED]
+    route.root()
+    assert hidden == [not blocked]
+    assert said_blocked in " ".join(said(capsys=capsys).split())
 
 
 @pytest.mark.parametrize(

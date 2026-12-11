@@ -96,6 +96,7 @@ DISCARD_KEPT = "discard-kept"
 ERASED_OK = "erased-ok"
 FASTBOOT_WAIT = 120
 HIDE_WAIT = 60
+HOSTS_OK = "hosts-ok"
 HOST_KEY = pathlib.Path.home() / ".android" / "adbkey"
 INSTALL_STEPS = 5
 KEY_TYPES = {
@@ -521,42 +522,6 @@ def from_fireos5_twrp(*, install: Callable[[], object]) -> object:
     return install()
 
 
-def hide_updater() -> None:
-    rooted = "uid=0" in adb_shell(command="id", timeout=30)
-
-    def as_root(command: str) -> str:
-        return command if rooted else "su -c " + shlex.quote(s=command)
-
-    def hidden() -> bool:
-        output = adb_shell(command=as_root(f"dumpsys package {UPDATER}"), timeout=60)
-        return any(
-            line.strip().startswith("User 0:") and "hidden=true" in line
-            for line in output.split(sep="\n")
-        )
-
-    if hidden():
-        return
-    delay = 1
-    deadline = time.monotonic() + HIDE_WAIT
-    while True:
-        adb_shell(command=as_root(f"pm hide {UPDATER}"), timeout=60)
-        if hidden():
-            return
-        left = deadline - time.monotonic()
-        if left <= 0:
-            raise FatalError(
-                message=f"{UPDATER} is not hidden; an update would replace the"
-                " boot image and remove root"
-            )
-        if delay == 1:
-            warn(
-                text=f"{UPDATER} is not hidden yet. The {title()} may still be"
-                " starting, so this tries again for up to a minute."
-            )
-        time.sleep(min(delay, left))
-        delay *= 2
-
-
 def install_and_root() -> None:
     zip_path = fetch(download=BOOT_ROOT)
     if "boot_a_x" in partition_table():
@@ -728,7 +693,7 @@ def leave_fireos5(*, reboot: Callable[[], object]) -> None:
         )
     if not ARGUMENTS.factory_reset:
         confirm_migration()
-        hide_updater()
+        set_updater_hidden(hidden=True)
         wait_staged()
         check_staged(booted=True)
     reboot()
@@ -859,6 +824,51 @@ def root_slot(*, build: str, wiped: bool, zip_path: pathlib.Path) -> None:
         )
     PROGRESS.begin(estimate=60, label=f"waiting for rooted Fire OS 6 {build}")
     reboot_rooted()
+
+
+def set_updater_hidden(*, hidden: bool) -> None:
+    rooted = "uid=0" in adb_shell(command="id", timeout=30)
+
+    def as_root(command: str) -> str:
+        return command if rooted else "su -c " + shlex.quote(s=command)
+
+    def placed() -> bool:
+        output = adb_shell(command=as_root(f"dumpsys package {UPDATER}"), timeout=60)
+        return any(
+            line.strip().startswith("User 0:")
+            and f"hidden={str(hidden).lower()}" in line
+            for line in output.split(sep="\n")
+        )
+
+    if placed():
+        return
+    state = "hidden" if hidden else "shown"
+    delay = 1
+    deadline = time.monotonic() + HIDE_WAIT
+    while True:
+        adb_shell(
+            command=as_root(f"pm {'hide' if hidden else 'unhide'} {UPDATER}"),
+            timeout=60,
+        )
+        if placed():
+            return
+        left = deadline - time.monotonic()
+        if left <= 0:
+            raise FatalError(
+                message=f"{UPDATER} is not {state}; "
+                + (
+                    "an update would replace the boot image and remove root"
+                    if hidden
+                    else f"the {title()}'s setup cannot finish without it"
+                )
+            )
+        if delay == 1:
+            warn(
+                text=f"{UPDATER} is not {state} yet. The {title()} may still be"
+                " starting, so this tries again for up to a minute."
+            )
+        time.sleep(min(delay, left))
+        delay *= 2
 
 
 def setup_state() -> list[str]:
@@ -1204,6 +1214,20 @@ def twrp_by_fastboot(*, command: bytes) -> None:
             + again()
         )
     wait_for_twrp()
+
+
+def update_hosts_blocked() -> bool:
+    said = adb_shell(
+        command=f"cat /system/etc/hosts; echo {HOSTS_OK}", timeout=30
+    ).split(sep="\n")
+    if said[-1:] != [HOSTS_OK]:
+        return False
+    blocked = {
+        words[1]
+        for words in (line.split() for line in said)
+        if len(words) > 1 and words[0] == "127.0.0.1"
+    }
+    return blocked >= set(UPDATE_HOSTS)
 
 
 def wait_migrated(*, since: float) -> None:

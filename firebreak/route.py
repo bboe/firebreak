@@ -37,10 +37,10 @@ from firebreak.fireos import (
     build_number,
     confirm_upgrade,
     from_fireos5_twrp,
-    hide_updater,
     install_steps,
     leave_fireos5,
     outdated,
+    set_updater_hidden,
     stage_install_fireos,
     stage_install_fireos6,
     stage_install_kamakiri,
@@ -48,6 +48,7 @@ from firebreak.fireos import (
     stage_replace_twrp,
     stage_swap_twrp,
     system_image,
+    update_hosts_blocked,
 )
 from firebreak.host import adb_shell, run
 from firebreak.identify import NO_FASTBOOT_DRIVER, DriverWatch, check_target
@@ -763,12 +764,14 @@ def root() -> None:  # ruff: ignore[complex-structure, too-many-branches, too-ma
             cache_note()
             return
         if current == target.goal and not resetting:
-            hide_updater()
+            hides = target.device.hides_updater or not update_hosts_blocked()
+            set_updater_hidden(hidden=hides)
             version = adb_shell(command="getprop ro.build.version.name")
             selinux = adb_shell(command="getenforce")
+            blocked = f"{UPDATER} hidden" if hides else "the update hosts blocked"
             warn(
                 text=f"The {title()} is rooted: {version}, SELinux {selinux},"
-                f" {UPDATER} hidden{locked()}."
+                f" {blocked}{locked()}."
             )
             if done:
                 credit_note(target=target)
