@@ -2,6 +2,16 @@
 
 This project adheres to [Semantic Versioning](https://semver.org).
 
+## Unreleased
+
+### Added
+
+- `stock` takes every Echo Spot (1st Generation) OTA ftvdb lists, 11 builds
+  from Fire OS 5.5.3.1 to 5.5.6.9-9181, and each is verified: restored to
+  and unlocked from on hardware. A second build of one Fire OS version is
+  named by its build number, so `stock 5.5.6.9` is now the first 5.5.6.9
+  build, and the default is 5.5.6.9-9181. `docs/devices.md` covers all 11.
+
 ## 1.9.1 - 2026-12-10
 
 ### Fixed

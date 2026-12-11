@@ -120,6 +120,8 @@ class Scan:
             self.maybe.add(
                 BUILDS[route.ARGUMENTS.target.device].get(fireos.MIGRATE_BUILD)
             )
+        elif function is fireos.system_image and "package" not in bound:
+            self.found.add(route.ota_build)
         elif function is unlock.amonet_lk:
             first, *rest = AMONET_LKS[route.ARGUMENTS.target.device]
             self.found.add(first)

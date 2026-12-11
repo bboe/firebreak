@@ -1702,7 +1702,7 @@ unlock's, not the stock bytes.
 | target | ends in | stops at |
 | --- | --- | --- |
 | `unlock fireos5` | amonet v1.1.0, TWRP 3.7.0_9-bboe2, rooted Fire OS 5.5.5.4 | amonet-fireos5-bboe-booted |
-| `unlock fireos5 [--factory-reset]` on the Echo Spot | amonet-rook v2.0.0's TWRP, root adb on Fire OS 5.5.6.9 (690918120); its `/system` written only over an older build, or with `--factory-reset` | rooted |
+| `unlock fireos5 [--factory-reset]` on the Echo Spot | amonet-rook v2.0.0's TWRP, root adb on Fire OS 5.5.6.9-9181 (690918120); its `/system` written only over an older build, or with `--factory-reset` | rooted |
 | `unlock fireos6 [--factory-reset]`, the default | amonet v2.0.1's TWRP, `boot-root.zip` on the Fire OS 6 installed; with `--factory-reset`, or no Fire OS 6 installed, on the default build, 8888, in both slots | unlocked-booted |
 | `stock [BUILD]` | Amazon's Fire OS 6 `BUILD`, the default build when left out, the whole Echo erased | stock-booted |
 
@@ -4160,9 +4160,18 @@ setup kept unless `--factory-reset` asks for an erase.
 
 #### Its stock restore
 
-- The target restores one build, 5.5.6.9, from the OTA the unlock pins.
-  `firebreak stock` keys it by its Fire OS version, as biscuit's 5.5.5.4 is
-  keyed.
+- The target restores any of the 11 builds ftvdb lists, 5.5.6.9-9181 when
+  none is named, which is the build the unlock pins. `firebreak stock` keys
+  each by its Fire OS version, and a second build of one version by its
+  `ro.build.lab126.build` as well, as biscuit's 5.5.0.3-1973 is keyed. So
+  5.5.6.9 is 9165, the first of four, and 5.5.6.9-9181 is the last. The
+  `/system` it writes comes from the named build's OTA, as the LK, TEE, boot
+  image and preloader do.
+- Every build was restored and unlocked from on one Spot on macOS, 2026-12-10
+  and 11: `stock BUILD`, a boot to stock setup, the fastboot button gesture,
+  then `unlock`. Each stock run took 2 to 3 minutes and ended in that build's
+  fastboot, which reported the build's own LK. Each unlock ended rooted on
+  690918120, the first boot after it taking about 6.5 minutes.
 - The whole restore clears boot0 first and writes it last, so a stop in between
   resumes through the bootrom. Most Spots have no bootrom USB download mode, so
   on a Spot that same stop is a brick. The Spot's restore never clears boot0,
@@ -4191,7 +4200,7 @@ setup kept unless `--factory-reset` asks for an erase.
   whole sector, the erased value between the copies, so the read-back covers
   whole sectors.
 - Before boot0, every other write is verified: cache and userdata wiped, as
-  `--factory-reset` wipes them, 5.5.6.9's `/system` as the unlock writes it,
+  `--factory-reset` wipes them, the build's `/system` as the unlock writes it,
   then `boot`, `tee2`, `lk`, `tee1` and a zeroed `expdb`. Each of these writes
   leaves a chain that starts: the kit's preloader runs the stock LK and TEE,
   and with no kaeru in `expdb` the Spot boots locked stock Fire OS. A stopped

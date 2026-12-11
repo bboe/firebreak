@@ -175,7 +175,9 @@ def restore(
     unmount()
     wipe_userdata()
     PROGRESS.begin(estimate=120, label=f"writing stock {ARGUMENTS.build}'s /system")
-    slices, want, blocks = system_image(package=ARGUMENTS.target.installs.package)
+    slices, want, blocks = system_image(
+        package=BUILDS[ARGUMENTS.target.device][ARGUMENTS.build]
+    )
     write_system(
         blocks=blocks, slices=slices, system=f"{DISK}p{part['system'][0]}", want=want
     )

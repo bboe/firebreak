@@ -195,11 +195,12 @@ commands for the Echo (2nd Generation):
 
 commands for the Echo Spot (1st Generation):
   stock [BUILD]
-      Amazon's Fire OS 5.5.6.9 (690918120), which erases the whole Echo.
+      Amazon's Fire OS BUILD, 5.5.6.9-9181 when left out, which erases the
+      whole Echo.
   unlock [TARGET], where TARGET is one of:
     fireos5, the default
-        root adb on Fire OS 5.5.6.9 (690918120), installed over an older
-        Fire OS 5 if need be, which keeps the Echo's setup; with
+        root adb on Fire OS 5.5.6.9-9181 (690918120), installed over an
+        older Fire OS 5 if need be, which keeps the Echo's setup; with
         --factory-reset, the Echo erased.
 
 Run it again with another of these to move the Echo there.

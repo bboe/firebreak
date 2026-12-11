@@ -128,7 +128,7 @@ def test_a_rook_goes_to_stock_with_its_preloader_last_and_unlocks_again(
     said = firebreak(
         arguments=["stock", "--force"], log=tmp_path / "stock.log", seconds=1800
     )
-    assert "Stock 5.5.6.9 is written" in said, verdict(said=said)
+    assert "Stock 5.5.6.9-9181 is written" in said, verdict(said=said)
     stocked = len(trace.read_bytes())
     commands = [
         " ".join(entry.get("argv", []))

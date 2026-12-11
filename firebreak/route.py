@@ -482,7 +482,7 @@ def restore_stages() -> dict[State, Stage]:
     if not ARGUMENTS.target.device.full_restore:
         return {
             twrp: Stage(
-                needs=(ota_build, ARGUMENTS.target.installs.package),
+                needs=(ota_build,),
                 passes=TWRPS,
                 run=stock_one_slot.stage_restore,
                 steps=stock_one_slot.STEPS,

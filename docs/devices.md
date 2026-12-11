@@ -1241,7 +1241,7 @@ it, and no route reaches it.
 | 1 | 2937856 | `5ca23a1ad4ec2dcfa3764a1ca3d4463c` | `5cb056cb345495314e831aeb455c47d0ef027c956301b5f586886e1b8029098f` |
 
 - Each checkers TEE is numbered here, so a number in the table above is always
-  checkers' own. TEE 1, of 2264, is the largest TEE here but rook's two.
+  checkers' own. TEE 1, of 2264, is the largest TEE here but rook's three.
 
 ### Partition hashes
 
@@ -1585,8 +1585,9 @@ Eleven LKs here carry commit `6f7225e`, built one after another over 3 hours
 
 ## rook
 
-The Echo Spot (1st Generation) of 2017, model `AEORK`. Read on 2026-11-23 from
-all 5 OTAs ftvdb lists: Fire OS 5.5.3.4 of October 2019, and four builds of
+The Echo Spot (1st Generation) of 2017, model `AEORK`. Read on 2026-12-11 from
+all 11 OTAs ftvdb lists: Fire OS 5.5.3.1 and 5.5.3.4 of 2019, 5.5.4.6 of
+2021, 5.5.5.3, two builds of 5.5.5.4 and 5.5.5.5 of 2022, and four builds of
 Fire OS 5.5.6.9, of August and November 2025 and August and October 2026.
 ftvdb has no other rook OTA, and none is Fire OS 6. amonet-rook v2.0.0
 unlocks it, and `unlock fireos5` roots it on 5.5.6.9-9181, version code
@@ -1596,25 +1597,32 @@ unlocks it, and `unlock fireos5` roots it on 5.5.6.9-9181, version code
 
 | ships in | `lk_build_desc` | `pl_build_desc` | TEE | anti-rollback PL, TEE, LK |
 | --- | --- | --- | --- | --- |
-| Fire OS 5.5.6.9, 5.5.6.9-9176, 5.5.6.9-9180, 5.5.6.9-9181 | `c1c79aa-20220824_171625` | `f486efe-20221116_172608` | [2](#tee-images-23) | 0x0005, 0x0102, 0x0001 |
-| Fire OS 5.5.3.4 | `d9a2246-20180702_202914` | `8ec9006-20170927_201132` | [1](#tee-images-23) | 0x0005, 0x0102, 0x0001 |
+| Fire OS 5.5.6.9, 5.5.6.9-9176, 5.5.6.9-9180, 5.5.6.9-9181 | `c1c79aa-20220824_171625` | `f486efe-20221116_172608` | [3](#tee-images-23) | 0x0005, 0x0102, 0x0001 |
+| Fire OS 5.5.5.5 | `beb022a-20211202_232416` | `2617a77-20220627_163617` | [3](#tee-images-23) | 0x0005, 0x0102, 0x0001 |
+| Fire OS 5.5.5.3, 5.5.5.4, 5.5.5.4-7675 | `beb022a-20211202_232416` | `bee93f4-20211202_232416` | [3](#tee-images-23) | 0x0005, 0x0102, 0x0001 |
+| Fire OS 5.5.4.6 | `23aaf52-20191227_032916` | `8ec9006-20170927_201132` | [2](#tee-images-23) | 0x0005, 0x0102, 0x0001 |
+| Fire OS 5.5.3.1, 5.5.3.4 | `d9a2246-20180702_202914` | `8ec9006-20170927_201132` | [1](#tee-images-23) | 0x0005, 0x0102, 0x0001 |
 
 - **rook's OTA ships the preloader alone, and names it
   `images/preloader.bin`.** Every other block OTA here names
   `images/preloader.img` and carries boot0 whole, 1 MiB of it on biscuit,
-  radar, crown, sonar, checkers and cronos. rook's image is 136568 bytes on
-  5.5.3.4 and 138540 on 5.5.6.9, the preloader and nothing around it, so its
+  radar, crown, sonar, checkers and cronos. rook's image is 136568 bytes up to
+  5.5.4.6, 138304 on 5.5.5.3 and 5.5.5.4, 138412 on 5.5.5.5 and 138540 on
+  5.5.6.9, the preloader and nothing around it, so its
   `preloader` row does not move with the partition table as biscuit's does.
   `survey` reads either name, and takes neither as boot0.
 - The headers boot0 holds come beside it, `images/preloader.hdr0` and
   `images/preloader.hdr1`, 2048 bytes each: an `EMMC_BOOT` header and a
   `BRLYT` one, and no GPT. The two differ in 4 bytes, the two addresses the
-  `BRLYT` carries, each 0x40000 higher in `hdr1` than in `hdr0`. All five
+  `BRLYT` carries, each 0x40000 higher in `hdr1` than in `hdr0`. All 11
   OTAs differ in exactly those bytes.
 - One LK, one preloader and one TEE ship in all four 5.5.6.9 builds, so only
-  `boot` and `/system` change across them. 5.5.3.4 has its own of each.
+  `boot` and `/system` change across them. The same holds for 5.5.3.1 and
+  5.5.3.4, and for 5.5.5.3 and both 5.5.5.4 builds. 5.5.4.6 keeps the 2017
+  preloader with a new LK and TEE, and 5.5.5.5 keeps 5.5.5.3's LK and TEE
+  with a new preloader. TEE 3 ships from 5.5.5.3 on.
 - rook's anti-rollback versions are biscuit's, radar's and sonar's, 0x0005,
-  0x0102 and 0x0001, in all 5 builds.
+  0x0102 and 0x0001, in all 11 builds.
 - **rook's 5.5.6.9 LK is built 8 seconds after sonar's**,
   `c1c79aa-20220824_171625` against `bfc30ee-20220824_171617`: one sitting,
   two commits, and no image shared. Their preloaders follow five days apart,
@@ -1628,11 +1636,12 @@ unlocks it, and `unlock fireos5` roots it on 5.5.6.9-9181, version code
 
 | TEE | bytes | md5 | sha256 |
 | --- | --- | --- | --- |
-| 2 | 3315712 | `27a2975f42fa5bb02c754d1c8c4e2615` | `8f41295df95fe796f4ca970e488fb49c8f8d4f79dbfda1c71ce50457d42f6a1c` |
+| 3 | 3315712 | `27a2975f42fa5bb02c754d1c8c4e2615` | `8f41295df95fe796f4ca970e488fb49c8f8d4f79dbfda1c71ce50457d42f6a1c` |
+| 2 | 3315712 | `1223572db930e176c217d665c328dcc9` | `22153ba58ce2514e7530c14d96116bdbce9ec6b2bde0529330f5eeac2db70a48` |
 | 1 | 3307008 | `00aaceb2900a494b73a596e22a40da4d` | `7f2b421ba0703f4187f09a345fd0a9785388f48138a409f819e096834b46b3e2` |
 
 - Each rook TEE is numbered here, so a number in the table above is always
-  rook's own. **Both are larger than any other TEE here**, checkers' 2937856
+  rook's own. **All three are larger than any other TEE here**, checkers' 2937856
   included.
 
 ### Partition hashes
@@ -1644,12 +1653,14 @@ read as biscuit's are.
 - Every rook OTA is a block OTA, so a rook that Amazon's updater installed
   matches its `/system` hash only if its flash reads erased blocks as zeros,
   as on biscuit.
-- `survey` labels all four 5.5.6.9 builds `Fire OS 5.5.6.9`, so three of them
-  are renamed by hand in the CSV after `ro.build.lab126.build`, as biscuit's
-  1973 and sonar's 9181 are.
-- 16 distinct images cover the 5 builds. `/system` is 1744830464 bytes on
-  5.5.3.4 and 1744723968 on every 5.5.6.9 build, and `boot` takes three sizes.
-  Each build has its own boot and `/system` hash.
+- `survey` labels all four 5.5.6.9 builds `Fire OS 5.5.6.9` and both 5.5.5.4
+  builds `Fire OS 5.5.5.4`, so the later ones are renamed by hand in the CSV
+  after `ro.build.lab126.build`, as biscuit's 1973 and sonar's 9181 are. The
+  first of each keeps the plain name: 5.5.5.4 is 7665 and 5.5.6.9 is 9165.
+  `stock` takes the same names.
+- 33 distinct images cover the 11 builds. `/system` is 1744830464 bytes on
+  5.5.3.1 and 5.5.3.4 and 1744723968 on every later build, and `boot` takes
+  eight sizes. Each build has its own boot and `/system` hash.
 - rook names one `tee`, so it has 5 rows a build.
 - One rook has been read here, on 5.5.6.9-9181: its `boot` matched that
   build's image over the image's length, and its fastboot reported the LK in

@@ -363,6 +363,25 @@ def test_the_restore_writes_the_preloader_last_second_copy_first(
     assert (tmp_path / "expdb.zero").read_bytes() == bytes(8 * 512)
 
 
+def test_the_restore_writes_the_wanted_builds_system(
+    *, monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path, writes: list[str]
+) -> None:
+    del writes
+    package = object()
+    monkeypatch.setitem(stock_one_slot.BUILDS[ROOK], "older", package)
+    monkeypatch.setattr(name="build", target=stock_one_slot.ARGUMENTS, value="older")
+    used: list[object] = []
+    monkeypatch.setattr(
+        name="system_image",
+        target=stock_one_slot,
+        value=lambda *, package: used.append(package) or ([], "f" * 32, 16),
+    )
+    stock_one_slot.restore(
+        headers=HEADERS, part=PARTITIONS, preloader=b"P" * 1024, work=tmp_path
+    )
+    assert used == [package]
+
+
 def test_the_stage_checks_everything_before_it_writes(*, staged: list[str]) -> None:
     stock_one_slot.stage_restore()
     assert staged == [

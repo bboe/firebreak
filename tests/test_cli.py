@@ -29,7 +29,7 @@ def test_builds_lists_every_build_with_its_fire_os_version() -> None:
         check=True,
         text=True,
     ).stdout
-    listed = re.findall(r"^  (\S+) +Fire OS (\S+)$", output, flags=re.MULTILINE)
+    listed = re.findall(r"^  (\S+) +Fire OS ([^\s,]+)", output, flags=re.MULTILINE)
     assert sorted(build for build, _ in listed) == sorted(
         build for builds in BUILDS.values() for build in builds
     )
