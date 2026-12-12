@@ -622,7 +622,9 @@ def decide(*, facts: dict, into: str, state: dict) -> dict:  # ruff: ignore[comp
             "vars": {
                 "lk_build_desc": description,
                 "product": device.upper(),
-                "unlock_status": "false" if lk == "stock" else "true",
+                "unlock_status": "false"
+                if lk == "stock" or (lk == "v1" and not marker)
+                else "true",
             },
         }
     slot = facts["active"] or "a"

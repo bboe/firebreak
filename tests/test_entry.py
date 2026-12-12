@@ -764,6 +764,67 @@ def test_a_twrp_entry_asks_before_it_unlocks_a_locked_echo(
     assert "asked: the Echo Dot (2nd Generation) is locked" in done[0]
 
 
+def test_a_twrp_entry_finishes_amonet_v2_again_after_a_pass_that_wrote_only_the_table(
+    *, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    done = reads(
+        monkeypatch=monkeypatch,
+        states=[State.AMONET_TWRP_BOOT_MOVED, State.UNLOCKED_TWRP],
+    )
+    passes = iter([False, True])
+    monkeypatch.setattr(
+        name="carry_out",
+        target=entry.recovery,
+        value=lambda **_: done.append("carry_out") or next(passes),
+    )
+    entry.twrp_entry(finishes_moved_table=True, force=True)
+    assert done[1:] == ["carry_out", "carry_out"]
+
+
+def test_a_twrp_entry_finishes_amonet_v2_on_a_boot_moved_table(
+    *, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    done = reads(
+        monkeypatch=monkeypatch,
+        states=[
+            State.STOCK_FIREOS5_FASTBOOT,
+            State.AMONET_TWRP_BOOT_MOVED,
+            State.UNLOCKED_TWRP,
+        ],
+    )
+    monkeypatch.setattr(
+        name="carry_out",
+        target=entry.recovery,
+        value=lambda **options: (
+            not done.append(
+                f"carry_out {options['unlock'].name} zero {options['zero']}"
+            )
+        ),
+    )
+    entry.twrp_entry(finishes_moved_table=True, force=False)
+    assert done[1] == "stage_fastbrick"
+    assert "on amonet v1.1.0's partition table" in done[2]
+    assert done[3:] == ["carry_out amonet-biscuit-v2.0.1 zero ('misc',)"]
+
+
+def test_a_twrp_entry_finishes_no_moved_table_without_a_fireos5_chain(
+    *, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    reads(monkeypatch=monkeypatch, states=[State.AMONET_TWRP_BOOT_MOVED])
+    monkeypatch.setattr(name="device", target=SESSION, value=RADAR)
+    monkeypatch.setattr(name="target", target=ARGUMENTS, value="")
+    with pytest.raises(FatalError, match="has no Fire OS 5 chain for"):
+        entry.twrp_entry(finishes_moved_table=True, force=True)
+
+
+def test_a_twrp_entry_for_a_backup_keeps_a_moved_table(
+    *, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    done = reads(monkeypatch=monkeypatch, states=[State.AMONET_TWRP_BOOT_MOVED])
+    entry.twrp_entry(force=True)
+    assert done == []
+
+
 def test_a_twrp_entry_from_the_fireos5_fastboot_writes_that_chain_s_twrp(
     *, monkeypatch: pytest.MonkeyPatch
 ) -> None:

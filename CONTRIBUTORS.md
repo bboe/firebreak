@@ -32,5 +32,9 @@ These people reported, tested or changed firebreak. The README's
   button held.
 - [Peter Petrov](https://github.com/dilirity) proposed the Homebrew uv formula
   ([#187](https://github.com/bboe/firebreak/pull/187)).
+- [Th0masMa](https://github.com/Th0masMa) reported an Echo Dot (2nd
+  Generation) that `twrp` left on amonet v2's bootloader over amonet v1.1.0's
+  partition table
+  ([EchoMuse#1350](https://github.com/wilbowes/EchoMuse/issues/1350)).
 - [Wil Bowes](https://github.com/wilbowes) reported that Homebrew has no uv
   cask.

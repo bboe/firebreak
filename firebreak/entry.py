@@ -1,9 +1,11 @@
 from __future__ import annotations
 
 import contextlib
+import functools
 import time
 from typing import TYPE_CHECKING
 
+from firebreak import recovery
 from firebreak.bootrom_step import (
     BOOTROM_STEP_TIMEOUT,
     answering_payload,
@@ -43,6 +45,7 @@ from firebreak.ui import (
     title,
 )
 from firebreak.unlock import (
+    amonet_chain,
     amonet_payload,
     current_device,
     erase_by_fastboot,
@@ -320,6 +323,33 @@ def fastboot_entry() -> None:
     )
 
 
+def finish_moved_table(*, force: bool) -> None:
+    device = known_device()
+    if device not in FIREOS5_CHAINS or device not in FASTBRICKS:
+        raise FatalError(
+            message=f"the {device.title} reads as"
+            f" {shown(current=State.AMONET_TWRP_BOOT_MOVED)}, which firebreak"
+            " has no Fire OS 5 chain for. Nothing was written."
+        )
+    unlock = FASTBRICKS[device]
+    confirm(
+        force=force,
+        what=f"the {device.title} runs {unlock.name}'s bootloader on amonet"
+        " v1.1.0's partition table, which no firebreak target ends in, so"
+        f" reaching a TWRP finishes {unlock.name}, which rewrites its table,"
+        " its preloader, its bootloaders, its TEE, kaeru and misc",
+    )
+    finish = functools.partial(
+        recovery.carry_out,
+        after=functools.partial(reboot, label="restarting into TWRP"),
+        guard=amonet_chain,
+        unlock=unlock,
+        zero=("misc",),
+    )
+    if not finish():
+        finish()
+
+
 def firmware_from_fastboot() -> None:
     run(arguments=["fastboot", "reboot"], check=True, timeout=60)
     PROGRESS.begin(estimate=60, label="starting its firmware")
@@ -521,7 +551,9 @@ def to_twrp() -> None:
     reboot(label="restarting into TWRP")
 
 
-def twrp_entry(*, force: bool, named: Device | None = None) -> None:  # ruff: ignore[complex-structure]
+def twrp_entry(  # ruff: ignore[complex-structure]
+    *, finishes_moved_table: bool = False, force: bool, named: Device | None = None
+) -> None:
     unlocked_here: list[bool] = []
 
     def amonet_recovery() -> None:
@@ -613,8 +645,17 @@ def twrp_entry(*, force: bool, named: Device | None = None) -> None:  # ruff: ig
             State.UNLOCKED_FASTBOOT: unlocked_fastboot,
             State.AMONET_FIREOS5_FASTBOOT: fireos5_recovery if force else restarted,
             State.STOCK_BOOTED: stock_booted,
-        },
-        goal=TWRPS,
+        }
+        | (
+            {
+                State.AMONET_TWRP_BOOT_MOVED: functools.partial(
+                    finish_moved_table, force=force
+                )
+            }
+            if finishes_moved_table
+            else {}
+        ),
+        goal=TWRPS - {State.AMONET_TWRP_BOOT_MOVED} if finishes_moved_table else TWRPS,
         patient=frozenset({State.STOCK_BOOTED}),
         what=TWRP,
     )

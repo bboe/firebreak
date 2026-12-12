@@ -670,6 +670,24 @@ reaching its state by hand first.
   preloader back, because nothing checks that payload against the eMMC before
   the erase: the Echo Dot (2nd Generation)'s `No payload check before the
   erase` says why.
+- `twrp` does not stop in amonet-twrp-boot-moved. That state is amonet v2's
+  bootloader on amonet v1.1.0's table, which only a target passes through.
+  `unlock fireos5` leaves a Dot on v1.1.0's chain, and that chain's fastboot
+  reads as locked, so `twrp` runs the fastbrick there. The fastbrick writes
+  v2's chain and leaves the table. 1.10.0's `twrp` stopped there, and
+  a wizard that needs v2's table refused the Dot. Now `twrp` asks, then
+  carries out v2's plan from that TWRP, as `unlock fireos6` does, and stops
+  in unlocked-twrp. `backup` and `restore` reach TWRP through the same
+  entry, but stop in amonet-twrp-boot-moved: a backup reads the Echo as it
+  is, and a restore writes the backup's table and chain over it.
+- Measured on a Dot on 2026-12-11: `unlock fireos5`, then `fastboot`, read
+  `unlock_status` `false`, and 1.10.0's `twrp` stopped in
+  amonet-twrp-boot-moved after the fastbrick. From there the fix took 24 s
+  to unlocked-twrp, with the table stock. A file in `/data` was kept, and
+  the filesystem mounted at its old size in the larger userdata. Fire OS
+  5.5.5.4 does not boot on v2's chain: `reboot` then showed nothing on USB,
+  and the ring stayed solid blue. So after `twrp` on such a Dot, `unlock`
+  or `restore` is the way on, and + at power-on reaches its TWRP again.
 - `reboot` is the way back out, and writes nothing. It reboots a TWRP with
   `adb reboot` and any fastboot with `fastboot reboot`, and any state that
   runs the firmware is its goal, `stock-booted` among them. It does not leave

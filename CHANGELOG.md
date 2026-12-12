@@ -2,6 +2,16 @@
 
 This project adheres to [Semantic Versioning](https://semver.org).
 
+## Unreleased
+
+### Fixed
+
+- `twrp` no longer leaves an Echo Dot (2nd Generation) unlocked with
+  `unlock fireos5` on amonet v2's bootloader over amonet v1.1.0's partition
+  table, a state that no target ends in and that boots nothing. Where its
+  fastbrick leads there, `twrp` asks, then finishes amonet v2 with the stock
+  table. Reported by [Th0masMa](https://github.com/Th0masMa).
+
 ## 1.10.0 - 2026-12-11
 
 ### Added

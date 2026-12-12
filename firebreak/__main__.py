@@ -403,7 +403,9 @@ def cli() -> None:
             only_userdata=options.only_userdata,
         ),
         SHORT: short_entry,
-        TWRP: functools.partial(twrp_entry, force=options.force),
+        TWRP: functools.partial(
+            twrp_entry, finishes_moved_table=True, force=options.force
+        ),
         WRITE_TEST: write_test,
     }.get(options.command)
     if command:

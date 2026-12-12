@@ -264,6 +264,39 @@ def test_a_route_reaches_its_target(
 
 @pytest.mark.biscuit
 @pytest.mark.usefixtures("simulated")
+def test_a_twrp_after_a_fireos5_unlock_ends_on_the_stock_table(
+    *, tmp_path: pathlib.Path
+) -> None:
+    created = dot(
+        "create",
+        "--device",
+        "biscuit",
+        "--runner",
+        str(os.getpid()),
+        "--start",
+        "fastboot",
+    )
+    assert created.returncode == 0, created.stdout + created.stderr
+    said = firebreak(
+        arguments=["unlock", "fireos5"], log=tmp_path / "unlock.log", seconds=1800
+    )
+    assert "is rooted: Fire OS 5.5.5.4" in said, verdict(said=said)
+    said = firebreak(arguments=["fastboot"], log=tmp_path / "fastboot.log", seconds=600)
+    assert "is in stock fastboot." in said, verdict(said=said)
+    said = firebreak(
+        arguments=["twrp", "--force"], log=tmp_path / "twrp.log", seconds=600
+    )
+    assert "unlocking with amonet-biscuit-v2.0.1" in said, verdict(said=said)
+    assert "is in TWRP." in said, verdict(said=said)
+    table = tmp_path / "table"
+    dumped = dot("table", str(table))
+    assert dumped.returncode == 0, dumped.stdout + dumped.stderr
+    assert table.stat().st_size, verdict(said=said)
+    assert "boot_a_x".encode("utf-16-le") not in table.read_bytes(), verdict(said=said)
+
+
+@pytest.mark.biscuit
+@pytest.mark.usefixtures("simulated")
 def test_an_unlock_after_a_stock_write_takes_the_new_lks_fastbrick(
     *, tmp_path: pathlib.Path
 ) -> None:
