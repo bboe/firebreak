@@ -4010,7 +4010,7 @@ Three things in the plan are this project's choice rather than the kit's:
   flash and does not outlive a power cycle. The command therefore has to come
   in the same payload session as the reboot, which is the order the kit uses,
   with five seconds after it for the eMMC to settle.
-- The kit resets no bootloader control block, and neither does the plan.
+- The kit resets the bootloader control block, but the plan does not.
   `ResetBcb` writes `\0ABB\x01\x8f\0` at `0x360` of `misc`, and on a donut
   that offset holds A/B slot metadata, read as `\0ABB\x01\x8e\x8f\0`, so
   the step would change two bytes of slot state for no measured reason. That
@@ -4027,6 +4027,19 @@ Three things in the plan are this project's choice rather than the kit's:
   fastboot others, so the preloader takes the button when the bootrom has
   already passed it on. Letting go early boots the Fire OS. No short was
   needed either way.
+- After it says to let go, the run turns the bootrom's watchdog off and waits
+  5 seconds before it starts the payload, so that the button is up while the
+  payload reads the eMMC. On an Echo Input on 2026-12-04, with the same
+  bootrom and the same stage 2, a read of block 0 failed 5 s into the payload
+  while the button was still held. With the button let go first, 40 reads of
+  block 0 passed. That Input's eMMC later proved worn out, so the reading is
+  from one failing unit. The donut had never shown that failure, and its
+  plan pays the same 5 seconds.
+- A plan that clears boot0's header leaves the Echo with nothing but its
+  bootrom until the chain is written back. So while such a plan runs, the
+  run records that boot0 is erased, and a payload that drops partway gets
+  the messages for an erased boot0, not the usual wait for USB. The donut's
+  plan does not clear it, so its messages are unchanged.
 
 What is missing, and would stop a run driven from the command line, is the
 privileged call. On macOS libusb hands an unprivileged process the bootrom's

@@ -6,6 +6,10 @@ This project adheres to [Semantic Versioning](https://semver.org).
 
 ### Changed
 
+- When the bootrom of an Echo Dot (3rd Generation) answers, the run waits 5
+  seconds for the button to be let go before it starts kamakiri's payload.
+  An Echo with the same bootrom failed eMMC reads while the button was still
+  held.
 - `stock` checks that its format of userdata erased it, as `unlock
   --factory-reset` does: it writes 1 MiB of random bytes near the end of
   userdata before the format and reads them back after it. Anything but zeros

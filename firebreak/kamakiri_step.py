@@ -34,6 +34,7 @@ from firebreak.mediatek.usbdl import (
     ShortReadError,
     UsbdlError,
 )
+from firebreak.plugin import ClearBoot0Header
 from firebreak.ui import (
     MINUTE,
     PROGRESS,
@@ -55,6 +56,7 @@ BOOTROM_WAIT = 10 * MINUTE
 FASTBOOT_TRIES = 30
 IDME_BLOCKS = 64
 IDME_MAGIC = b"beefdeed"
+LET_GO_WAIT = 5
 STAGE1 = "brom-payload/stage1/stage1.bin"
 STAGE2 = "brom-payload/stage2/stage2.bin"
 
@@ -203,6 +205,15 @@ def kamakiri_step(*, source: pathlib.Path, unlock: Unlock) -> bool:
     PROGRESS.end()
     say(text="The bootrom answered. The action button can be let go now.")
     authorized(explained=True)
+    try:
+        client.disable_watchdog()
+    except (OSError, UsbdlError) as error:
+        close(client=client)
+        raise FatalError(
+            message=f"the {title()}'s bootrom stopped answering: {error}."
+            f" {unwritten()} Unplug the {title()}. " + again()
+        ) from error
+    time.sleep(LET_GO_WAIT)
     PROGRESS.begin(estimate=5, label="starting kamakiri's payload")
     live = exploited(client=client, source=source)
     check_device_type(live=live, unlock=unlock)
@@ -211,7 +222,11 @@ def kamakiri_step(*, source: pathlib.Path, unlock: Unlock) -> bool:
     )
     if PROGRESS.steps:
         PROGRESS.steps += 1 + bootrom.counted(actions=actions)
+    SESSION.boot0_erased = any(
+        isinstance(step, ClearBoot0Header) for step in unlock.plan
+    )
     bootrom.execute(actions=actions, payload=live)
+    SESSION.boot0_erased = False
     await_fastboot()
     return True
 
