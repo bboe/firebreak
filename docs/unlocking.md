@@ -709,6 +709,23 @@ reaching its state by hand first.
   point.
 - An empty system reads as `no-system`, which `reboot` cannot leave, so it
   says that `unlock` or `stock` installs one.
+- A kamakiri device that runs stock Fire OS with adb off, such as a donut on
+  a stock build, has no way to a TWRP but its bootrom. `none` used to name
+  nothing, so a run that waited for a TWRP or a bootrom there waited in
+  silence. Now `none` names the Echo from its USB product, as every state but
+  the bootrom and the preloader does. A kamakiri device named that way is
+  told at once that it may still be booting, and that if it runs its
+  firmware with adb off it has to start in its bootrom. Then comes sudo's
+  prompt, then its bootrom hold. sudo comes before the hold so that nobody
+  types a password while holding the button.
+- An Echo that is only restarting, or booting when the run starts, also reads
+  as `none` with its USB product shown until adb answers, and it needs no
+  password and no hold. So the prompt can be skipped: Ctrl+C ends it, and the
+  run ends it by itself when the Echo reads as a state with adb. A bootrom or
+  preloader does not end it, because a user who holds the button at once
+  still has to give the password. A skipped prompt gives no hold steps, and
+  the bootrom step asks for the password again if the Echo reaches it. The
+  advice is given once a run.
 - No command but `short` takes `--device`, and a run that cannot name the Echo
   stops rather than ask for one. Every state these commands write from names
   the device itself: a fastboot answers `getvar product`, a TWRP gives its

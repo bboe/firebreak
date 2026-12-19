@@ -4,6 +4,15 @@ This project adheres to [Semantic Versioning](https://semver.org).
 
 ## Unreleased
 
+### Added
+
+- A run that waits for a TWRP or a bootrom on an Echo Dot (3rd Generation)
+  that shows on USB without adb says that it may still be booting, and that
+  if it runs Fire OS with adb off, it has to start in its bootrom. It then
+  asks for sudo on macOS and gives the button hold. Ctrl+C skips that prompt
+  for an Echo that is only booting, and the prompt ends by itself once adb
+  answers.
+
 ### Changed
 
 - `stock` checks that its format of userdata erased it, as `unlock
