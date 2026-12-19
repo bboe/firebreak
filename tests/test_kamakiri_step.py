@@ -13,6 +13,7 @@ from firebreak.devices.donut import KAMAKIRI_V1_0_0
 from firebreak.host import NO_ACCESS
 from firebreak.mediatek.libusb import NoAccessError, NoLibusbError, NotThereError
 from firebreak.mediatek.usbdl import HandshakeTimeoutError, ShortReadError
+from firebreak.plugin import ClearBoot0Header
 from firebreak.ui import FatalError
 
 HARDWARE = 0x8167
@@ -92,6 +93,20 @@ def patched(
     return made
 
 
+def test_a_bootrom_that_drops_before_the_let_go_wait_says_nothing_was_written(
+    *, monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path
+) -> None:
+    def dropped() -> None:
+        raise OSError(NOTHING)
+
+    bootrom = FakeBootrom()
+    monkeypatch.setattr(name="disable_watchdog", target=bootrom, value=dropped)
+    made = patched(bootroms=[bootrom], monkeypatch=monkeypatch)
+    with pytest.raises(expected_exception=FatalError, match="stopped answering"):
+        kamakiri_step.kamakiri_step(source=tmp_path, unlock=KAMAKIRI_V1_0_0)
+    assert made[0].port.closed
+
+
 def test_a_bootrom_that_will_not_shake_hands_says_nothing_was_written(
     *, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -142,12 +157,25 @@ def test_a_stage1_the_client_does_not_speak_is_refused_before_the_watchdog(
     assert client.port.closed
 
 
+@pytest.mark.parametrize(
+    ("plan", "erased"), [((), False), ((ClearBoot0Header(),), True)]
+)
 def test_a_step_runs_the_plan_then_waits_for_fastboot(
-    *, monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path
+    *,
+    erased: bool,
+    monkeypatch: pytest.MonkeyPatch,
+    plan: tuple[ClearBoot0Header, ...],
+    tmp_path: pathlib.Path,
 ) -> None:
     order: list[str] = []
+    during: list[bool] = []
     live = FakeBootrom()
     patched(bootroms=[FakeBootrom()], monkeypatch=monkeypatch)
+    monkeypatch.setattr(
+        name="sleep",
+        target=kamakiri_step.time,
+        value=lambda seconds: order.append(f"wait {seconds} s"),
+    )
     monkeypatch.setattr(
         name="say",
         target=kamakiri_step,
@@ -174,14 +202,27 @@ def test_a_step_runs_the_plan_then_waits_for_fastboot(
         value=types.SimpleNamespace(
             check=lambda *, actions: actions,
             counted=lambda **_: 0,
-            execute=lambda **_: order.append("execute"),
+            execute=lambda **_: (
+                order.append("execute"),
+                during.append(kamakiri_step.SESSION.boot0_erased),
+            ),
         ),
     )
     monkeypatch.setattr(
         name="await_fastboot", target=kamakiri_step, value=lambda: order.append("wait")
     )
-    assert kamakiri_step.kamakiri_step(source=tmp_path, unlock=KAMAKIRI_V1_0_0) is True
-    assert order == ["let go", "exploit", "device type", "execute", "wait"]
+    unlock = dataclasses.replace(KAMAKIRI_V1_0_0, plan=plan)
+    assert kamakiri_step.kamakiri_step(source=tmp_path, unlock=unlock) is True
+    assert order == [
+        "let go",
+        f"wait {kamakiri_step.LET_GO_WAIT} s",
+        "exploit",
+        "device type",
+        "execute",
+        "wait",
+    ]
+    assert during == [erased]
+    assert kamakiri_step.SESSION.boot0_erased is False
     assert not live.port.closed
 
 
