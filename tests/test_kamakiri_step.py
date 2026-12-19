@@ -4,11 +4,13 @@ import dataclasses
 import hashlib
 import pathlib
 import types
+from typing import TYPE_CHECKING
 
 import pytest
 
 from firebreak import kamakiri_step
 from firebreak.devices import DONUT
+from firebreak.devices.cupcake import KAMAKIRI_V1_0_0 as CUPCAKE_V1_0_0
 from firebreak.devices.donut import KAMAKIRI_V1_0_0
 from firebreak.host import NO_ACCESS
 from firebreak.mediatek.libusb import NoAccessError, NoLibusbError, NotThereError
@@ -18,6 +20,9 @@ from firebreak.ui import FatalError
 HARDWARE = 0x8167
 IDME = b"beefdeed2.1\0" + bytes(0x2AA0) + b"A32DOYMUN6DTXA"
 NOTHING = "nothing answered"
+
+if TYPE_CHECKING:
+    from firebreak.plugin import Unlock
 
 
 class FakeBootrom:
@@ -81,7 +86,9 @@ def patched(
         return made[-1].port
 
     monkeypatch.setattr(name="open_bootrom", target=kamakiri_step, value=open_bootrom)
-    monkeypatch.setattr(name="authorize", target=kamakiri_step, value=lambda: permitted)
+    monkeypatch.setattr(
+        name="authorize", target=kamakiri_step, value=lambda **_: permitted
+    )
     monkeypatch.setattr(
         name="authorized_already", target=kamakiri_step, value=lambda: permitted
     )
@@ -102,6 +109,25 @@ def test_a_bootrom_that_will_not_shake_hands_says_nothing_was_written(
     with pytest.raises(expected_exception=FatalError, match="did not answer as one"):
         kamakiri_step.waited(device_code=HARDWARE)
     assert made[0].port.closed
+
+
+@pytest.mark.parametrize(("granted", "kept"), [(None, False), (True, True)])
+def test_a_cancelable_prompt_offers_ctrl_c_and_reports_a_skip(
+    *,
+    capsys: pytest.CaptureFixture[str],
+    granted: bool | None,
+    kept: bool,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    patched(bootroms=[], monkeypatch=monkeypatch)
+    monkeypatch.setattr(
+        name="authorized_already", target=kamakiri_step, value=lambda: False
+    )
+    monkeypatch.setattr(
+        name="authorize", target=kamakiri_step, value=lambda **_: granted
+    )
+    assert kamakiri_step.authorized(cancel=lambda: False) is kept
+    assert "press Ctrl+C to skip the password" in capsys.readouterr().out
 
 
 def test_a_device_that_declares_no_type_id_skips_the_idme_check() -> None:
@@ -136,16 +162,24 @@ def test_a_stage1_the_client_does_not_speak_is_refused_before_the_watchdog(
     made = tmp_path / kamakiri_step.STAGE1
     made.parent.mkdir(exist_ok=True, parents=True)
     made.write_bytes(b"not the kit's stage1")
-    with pytest.raises(expected_exception=FatalError, match="not the one this run"):
+    with pytest.raises(expected_exception=FatalError, match="not one this run speaks"):
         kamakiri_step.exploited(client=client, source=tmp_path)
     assert client.did == []
     assert client.port.closed
 
 
+@pytest.mark.parametrize(
+    ("unlock", "erased"), [(KAMAKIRI_V1_0_0, False), (CUPCAKE_V1_0_0, True)]
+)
 def test_a_step_runs_the_plan_then_waits_for_fastboot(
-    *, monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path
+    *,
+    erased: bool,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: pathlib.Path,
+    unlock: Unlock,
 ) -> None:
     order: list[str] = []
+    during: list[bool] = []
     live = FakeBootrom()
     patched(bootroms=[FakeBootrom()], monkeypatch=monkeypatch)
     monkeypatch.setattr(
@@ -174,14 +208,19 @@ def test_a_step_runs_the_plan_then_waits_for_fastboot(
         value=types.SimpleNamespace(
             check=lambda *, actions: actions,
             counted=lambda **_: 0,
-            execute=lambda **_: order.append("execute"),
+            execute=lambda **_: (
+                order.append("execute"),
+                during.append(kamakiri_step.SESSION.boot0_erased),
+            ),
         ),
     )
     monkeypatch.setattr(
         name="await_fastboot", target=kamakiri_step, value=lambda: order.append("wait")
     )
-    assert kamakiri_step.kamakiri_step(source=tmp_path, unlock=KAMAKIRI_V1_0_0) is True
+    assert kamakiri_step.kamakiri_step(source=tmp_path, unlock=unlock) is True
     assert order == ["let go", "exploit", "device type", "execute", "wait"]
+    assert during == [erased]
+    assert kamakiri_step.SESSION.boot0_erased is False
     assert not live.port.closed
 
 
@@ -196,9 +235,9 @@ def test_an_exploit_that_fails_says_the_echo_was_not_written(
 
     monkeypatch.setattr(name="start_stage1", target=kamakiri_step.kamakiri, value=fails)
     monkeypatch.setattr(
-        name="STAGE1_SHA256",
+        name="CLIENTS",
         target=kamakiri_step,
-        value=hashlib.sha256(b"payload").hexdigest(),
+        value={hashlib.sha256(b"payload").hexdigest(): kamakiri_step.Client},
     )
     for name in (kamakiri_step.STAGE1, kamakiri_step.STAGE2):
         made = tmp_path / name
@@ -349,9 +388,11 @@ def test_the_step_says_why_before_sudo_asks(
     )
     asked: list[int] = []
     monkeypatch.setattr(
-        name="authorize", target=kamakiri_step, value=lambda: asked.append(1) or True
+        name="authorize",
+        target=kamakiri_step,
+        value=lambda **_: asked.append(1) or True,
     )
-    kamakiri_step.authorized(explained=explained)
+    assert kamakiri_step.authorized(explained=explained) is True
     said = capsys.readouterr().out
     out = " ".join(said.split())
     assert ("so sudo asks for your password now" in out) is says

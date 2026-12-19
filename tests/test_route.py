@@ -9,6 +9,7 @@ import pytest
 from firebreak import cache, fireos, identify, route, stock, twrp, unlock
 from firebreak.devices import BISCUIT, DONUT, RADAR, TARGETS, biscuit, radar
 from firebreak.devices.biscuit import BUILDS
+from firebreak.devices.cupcake import CUPCAKE
 from firebreak.devices.rook import ROOK
 from firebreak.plugin import Author, ClearBoot0Header, Device
 
@@ -1571,6 +1572,21 @@ def test_an_empty_property_reads_as_empty(*, run: Run) -> None:
     assert route.read_prop(name="ro.adb.secure") == ""
 
 
+def test_an_unlock_by_several_credits_its_lead_and_names_the_rest(
+    *, capsys: pytest.CaptureFixture[str]
+) -> None:
+    route.credit_note(target=TARGETS[CUPCAKE]["fireos6"])
+    out = " ".join(capsys.readouterr().out.split())
+    assert (
+        "kamakiri, the unlock this run used, is the work of Ben Grisdale"
+        " (bengris32), with the help of Roger Ortiz (Rortiz2):"
+        " https://github.com/bengris32 " in out
+    )
+    assert "To donate to Ben: - https://paypal.me/bengris32" in out
+    assert "- https://paypal.me/bengris32" in out
+    assert "R0rt1z2" not in out
+
+
 def test_an_unlock_credit_wraps_its_prose_and_ends_with_a_blank_line(
     *, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -1613,7 +1629,9 @@ def test_an_unlock_credits_only_what_it_has(
         target=dataclasses.replace(
             target,
             device=dataclasses.replace(BISCUIT, thread=thread),
-            unlock=dataclasses.replace(target.unlock, author=author),
+            unlock=dataclasses.replace(
+                target.unlock, authors=() if author is None else (author,)
+            ),
         )
     )
     route.credit_note(target=dataclasses.replace(target, unlock=None))

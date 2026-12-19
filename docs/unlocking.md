@@ -721,6 +721,10 @@ reaching its state by hand first.
   shows no light and names nothing until its bootrom answers. Where the name
   is only wording, as it is for a hold that writes nothing, a run says `Echo`
   and carries on.
+- The one exception is a bootrom whose hardware code more than one device
+  reports, which names none of them. There the run asks, or takes the answer
+  from `--device`, and the IDME check before any write stands behind the
+  answer: see [Naming it](#naming-it).
 - Every message names the Echo from what the run has read, which for these
   commands is a device and never a target: a run with no target says `Echo`
   where it knows the name, as `firebreak short --device biscuit`
@@ -4010,7 +4014,7 @@ Three things in the plan are this project's choice rather than the kit's:
   flash and does not outlive a power cycle. The command therefore has to come
   in the same payload session as the reboot, which is the order the kit uses,
   with five seconds after it for the eMMC to settle.
-- The kit resets no bootloader control block, and neither does the plan.
+- The kit resets the bootloader control block, but the plan does not.
   `ResetBcb` writes `\0ABB\x01\x8f\0` at `0x360` of `misc`, and on a donut
   that offset holds A/B slot metadata, read as `\0ABB\x01\x8e\x8f\0`, so
   the step would change two bytes of slot state for no measured reason. That
@@ -4646,3 +4650,78 @@ the Spot's restore, below.
   written to `/data` after the backup was not there after the restore. `reboot`
   then reached `sys.boot_completed` 1 in 37 s with root adb, SELinux Enforcing,
   and its Wi-Fi network.
+
+### Echo Input
+
+#### Naming it
+
+- Its bootrom answers as a donut's does. On 2026-12-18 an Input read hardware
+  code `0x8167`, sub code `0x8a00`, hardware version `0xcb00`, software
+  version `0x1` and target config `0xe5`, each the donut's value. Nothing a
+  bootrom gives before the exploit tells the two apart. The ME ID is unique to
+  each chip, so it names no model.
+- So the hardware code now maps to every device that reports it. Where one
+  device has the code, the code names it, as before. Where several do, a
+  device the run already named is kept, and a run named as a device that does
+  not share the code is refused as before. Otherwise the run writes the
+  bootrom's watchdog off, so that the bootrom outlives the answer, lists the
+  devices and asks which one this is. With `--force`, or where the input is
+  not a terminal, the run stops and names each `--device` that would answer
+  it. Each command takes `--device` for this one question, and for a device
+  that shares no bootrom it still refuses the option. The name answers only
+  the question: it does not name the Echo for any other step. The first
+  `stock` run on the Input started in its bootrom and was named a donut.
+- An answer is a guess that nothing has checked yet, so it is safe only
+  because of the IDME check. The Input's `device_type_id` is
+  `A1JJ0KFC4ZPNJ3`, read from its own IDME. Before any write, the kamakiri
+  route reads IDME and stops when that ID is not in it. A donut gives
+  `A32DOYMUN6DTXA` there, so a wrong answer stops the run with nothing
+  written.
+- Stock Fire OS starts with adb off, and an Echo in that state reads as
+  `none`, the same as one that restarts. `none` was a state that named
+  nothing, so a run that started there never read the Input's USB product,
+  `AEOCK`, and met the bootrom with no name. Now `none` names the Echo from
+  its USB product, as every state but the bootrom and the preloader does. A
+  kamakiri device named that way is told at once that it may still be
+  booting, and that if it runs its firmware with adb off it has to start in
+  its bootrom. Then comes sudo's prompt, then its bootrom hold, where a run
+  that goes on to a TWRP or a bootrom would otherwise wait in silence. sudo
+  comes before the hold for the reason the donut's prompt does.
+- An Echo that is only restarting, or booting when the run starts, also reads
+  as `none` with its USB product shown until adb answers, and it needs no
+  password and no hold. So the prompt can be skipped: Ctrl+C ends it, and the
+  run ends it by itself when the Echo reads as a state with adb. A bootrom or
+  preloader does not end it, because a user who holds the button at once
+  still has to give the password. A skipped prompt gives no hold steps, and
+  the bootrom step asks for the password again if the Echo reaches it. The
+  advice is given once a run. On 2026-12-18 a run on an Input on stock
+  Fire OS, started with no `--device`, named it from `AEOCK`, asked for the
+  password, and then took the hold.
+
+#### Its misc command
+
+- firebreak reaches the Input's TWRP from Fire OS as it does a donut's: it
+  writes `boot-recovery` over the first 32 bytes of `misc` and sends a plain
+  reboot. On a donut, kaeru reads the command and clears it: its image holds
+  `%s: Bootloader command pending.`, `boot-recovery` and
+  `bootonce-bootloader`. The Input kit's kaeru holds none of the three. The
+  Input still reaches TWRP, because the LK's own recovery path reads
+  `boot-recovery`, but nothing clears it, TWRP 3.7.0_9-0 included. So every
+  later reboot started TWRP again.
+- Measured on 2026-12-18. A `backup` started from rooted Fire OS read `misc`
+  with `boot-recovery` in it, and a `restore` of that backup wrote it back, so
+  `firebreak reboot` landed in TWRP each time, which read as a boot loop.
+  Every other Echo backup here, the two donuts' included, holds an empty
+  command field. `bootonce-bootloader` written the same way started Fire OS
+  in 19 s rather than fastboot, and the field read as zeros afterwards.
+- So `keeps_recovery_command` marks the Input. Once TWRP answers, and again at
+  the end of a `restore`, firebreak zeroes the first 32 bytes of `misc` where
+  they hold the recovery command, and reads them back. A backup then reads a
+  clean `misc`, and a run stopped part way does not leave the Input starting
+  TWRP. Any other command is left alone. Where the zeros do not read back,
+  the run warns and goes on.
+- The same flag routes the restart between `unlock fireos6`'s two slot
+  installs. The donut asks for fastboot there, then for TWRP from it. On
+  2026-12-18 an Input asked that way started the new Fire OS 8888 with adb off,
+  and the run stopped after 120 s with no fastboot. The Input writes
+  `boot-recovery` and restarts, and the field is cleared once TWRP answers.

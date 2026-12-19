@@ -177,7 +177,7 @@ def test_a_fifth_codename_digit_names_a_patch_not_another_dot(
         (["--end-in-fireos", "report"], "report takes no --end-in-fireos"),
         (["--no-wait", "unlock", "fireos6"], "unlock takes no --no-wait"),
         (["bootrom", "--device", "biscuit"], "bootrom takes no --device"),
-        (["--device", "biscuit", "bootrom"], "bootrom takes no --device"),
+        (["--device", "radar", "bootrom"], "bootrom takes no --device"),
         (["stock", "--device", "biscuit"], "stock takes no --device"),
         (["--insecure-adb", "stock"], "stock takes no --insecure-adb"),
         (["twrp", "--insecure-adb"], "unrecognized arguments: --insecure-adb"),
@@ -349,6 +349,21 @@ def test_an_option_before_a_command_that_does_not_take_it_is_refused(
     with pytest.raises(SystemExit):
         main.parsed()
     assert "report takes no --force" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(
+    "arguments",
+    [
+        ["unlock", "--device", "cupcake"],
+        ["--device", "donut", "stock"],
+        ["bootrom", "--device", "donut"],
+    ],
+)
+def test_every_command_takes_a_device_whose_bootrom_another_shares(
+    *, arguments: list[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(name="argv", target=sys, value=["firebreak", *arguments])
+    assert main.parsed().device in {"cupcake", "donut"}
 
 
 @pytest.mark.parametrize(
@@ -569,11 +584,12 @@ def test_the_builds_list_gives_each_device_a_block_newest_first() -> None:
     assert [block.partition("\n")[0] for block in blocks] == [
         "Echo Dot (2nd Generation), 8888 when left out:",
         "Echo Show 5 (2nd Generation), 8892 when left out:",
+        "Echo Input, 8888 when left out:",
         "Echo Dot (3rd Generation), 8888 when left out:",
         "Echo (2nd Generation), 8888 when left out:",
         "Echo Spot (1st Generation), 5.5.6.9-9181 when left out:",
     ]
-    donut = blocks[2].split("\n")[1:]
+    donut = blocks[3].split("\n")[1:]
     assert donut[0] == "  8888          Fire OS 6575.1"
     assert donut[-1] == "  1895          Fire OS 6.5.2.9"
 

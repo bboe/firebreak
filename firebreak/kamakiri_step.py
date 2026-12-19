@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import contextlib
+import hashlib
 import subprocess
 import time
 from typing import TYPE_CHECKING
@@ -9,12 +10,8 @@ from firebreak import bootrom
 from firebreak.bootrom_step import bootloader_plan, unwritten
 from firebreak.emmc import EmmcArea
 from firebreak.host import NO_ACCESS, getvar, in_fastboot, rerun
-from firebreak.kamakiri.donut_v1_0_0 import (
-    STAGE1_SHA256,
-    Client,
-    check_stage,
-    start_stage2,
-)
+from firebreak.kamakiri import cupcake_v1_0_0, donut_v1_0_0
+from firebreak.kamakiri.donut_v1_0_0 import Client, start_stage2
 from firebreak.mediatek import kamakiri
 from firebreak.mediatek.libusb import (
     NoAccessError,
@@ -30,10 +27,10 @@ from firebreak.mediatek.usbdl import (
     PORT_POLL_INTERVAL,
     Bootrom,
     HandshakeTimeoutError,
-    ProtocolMismatchError,
     ShortReadError,
     UsbdlError,
 )
+from firebreak.plugin import ClearBoot0Header
 from firebreak.ui import (
     MINUTE,
     PROGRESS,
@@ -48,13 +45,19 @@ from firebreak.ui import (
 
 if TYPE_CHECKING:
     import pathlib
+    from collections.abc import Callable
 
     from firebreak.plugin import Unlock
 
 BOOTROM_WAIT = 10 * MINUTE
+CLIENTS: dict[str, type[Client]] = {
+    cupcake_v1_0_0.STAGE1_SHA256: cupcake_v1_0_0.Client,
+    donut_v1_0_0.STAGE1_SHA256: donut_v1_0_0.Client,
+}
 FASTBOOT_TRIES = 30
 IDME_BLOCKS = 64
 IDME_MAGIC = b"beefdeed"
+LET_GO_WAIT = 5
 STAGE1 = "brom-payload/stage1/stage1.bin"
 STAGE2 = "brom-payload/stage2/stage2.bin"
 
@@ -67,23 +70,34 @@ def answered(*, device_code: int | None) -> Bootrom | None:
         return None
 
 
-def authorized(*, explained: bool = False) -> None:
+def authorized(
+    *, cancel: Callable[[], bool] | None = None, explained: bool = False
+) -> bool:
     if authorized_already():
-        return
+        return True
     if not explained:
         say(
             text=f"Unlocking this {title()} needs one privileged USB call, the one"
             " that starts its unlock running in its bootrom, so sudo asks for your"
             " password now. Nothing is written yet."
+            + (
+                f" If the {title()} is only booting, press Ctrl+C to skip the"
+                " password. The prompt also goes away by itself once adb answers."
+                if cancel
+                else ""
+            )
         )
     show(text="")
-    granted = authorize()
+    granted = authorize(cancel=cancel)
     show(text="")
+    if granted is None:
+        return False
     if not granted:
         raise FatalError(
             message="this run needs one privileged USB call to start the unlock's"
             " payload, and sudo refused. Nothing was written."
         )
+    return True
 
 
 def await_fastboot() -> None:
@@ -176,18 +190,19 @@ def close(*, client: Bootrom | Client) -> None:
 
 def exploited(*, client: Bootrom, source: pathlib.Path) -> Client:
     stage1 = (source / STAGE1).read_bytes()
-    try:
-        check_stage(data=stage1, label="stage1.bin", wanted=STAGE1_SHA256)
-    except ProtocolMismatchError as error:
+    found = hashlib.sha256(stage1).hexdigest()
+    if found not in CLIENTS:
         close(client=client)
         raise FatalError(
-            message=f"the kit's payload is not the one this run speaks: {error}."
-            f" {unwritten()} Unplug the {title()}."
-        ) from error
+            message="the kit's payload is not one this run speaks: stage1.bin has"
+            f" SHA-256 {found}. {unwritten()} Unplug the {title()}."
+        )
     try:
         client.disable_watchdog()
         kamakiri.start_stage1(bootrom=client, stage1=stage1)
-        return start_stage2(stage1=client, stage2=(source / STAGE2).read_bytes())
+        return start_stage2(
+            client=CLIENTS[found], stage1=client, stage2=(source / STAGE2).read_bytes()
+        )
     except (OSError, UsbdlError) as error:
         close(client=client)
         raise FatalError(
@@ -203,6 +218,15 @@ def kamakiri_step(*, source: pathlib.Path, unlock: Unlock) -> bool:
     PROGRESS.end()
     say(text="The bootrom answered. The action button can be let go now.")
     authorized(explained=True)
+    try:
+        client.disable_watchdog()
+    except (OSError, UsbdlError) as error:
+        close(client=client)
+        raise FatalError(
+            message=f"the {title()}'s bootrom stopped answering: {error}."
+            f" {unwritten()} Unplug the {title()}. " + again()
+        ) from error
+    time.sleep(LET_GO_WAIT)
     PROGRESS.begin(estimate=5, label="starting kamakiri's payload")
     live = exploited(client=client, source=source)
     check_device_type(live=live, unlock=unlock)
@@ -211,7 +235,11 @@ def kamakiri_step(*, source: pathlib.Path, unlock: Unlock) -> bool:
     )
     if PROGRESS.steps:
         PROGRESS.steps += 1 + bootrom.counted(actions=actions)
+    SESSION.boot0_erased = any(
+        isinstance(step, ClearBoot0Header) for step in unlock.plan
+    )
     bootrom.execute(actions=actions, payload=live)
+    SESSION.boot0_erased = False
     await_fastboot()
     return True
 
