@@ -24,8 +24,8 @@ from firebreak.devices import (
     KAMAKIRI_UNLOCKS,
 )
 from firebreak.host import run
-from firebreak.identify import POLL, identify
-from firebreak.kamakiri_step import kamakiri_step
+from firebreak.identify import POLL, echo_devices, identify
+from firebreak.kamakiri_step import authorized, kamakiri_step
 from firebreak.mediatek.usbdl import UsbdlError
 from firebreak.probe import state
 from firebreak.route import TWRPS, password_first
@@ -79,7 +79,7 @@ HARDWARE_CODES = {
 }
 LOCKED_FASTBOOTS = frozenset({State.STOCK_FASTBOOT, State.STOCK_FIREOS5_FASTBOOT})
 LOCKED = frozenset({State.STOCK_BOOTED, *LOCKED_FASTBOOTS})
-NAMELESS = frozenset({State.BOOTROM, State.NONE, State.PRELOADER})
+NAMELESS = frozenset({State.BOOTROM, State.PRELOADER})
 ONLY_THE_PAYLOAD = (
     "Only amonet's payload can write one back from there, and an eMMC that payload"
     " cannot reach keeps the Echo in its bootrom for good"
@@ -140,6 +140,31 @@ class NotAmonetError(FatalError):
         )
 
 
+def adb_answers() -> bool:
+    return state() not in {State.NONE, *NAMELESS}
+
+
+def adb_off(*, what: str) -> str:
+    device = SESSION.device
+    if (
+        SESSION.adb_off_told
+        or what not in {BOOTROM, TWRP}
+        or device not in KAMAKIRI_UNLOCKS
+        or not any(usb.product in device.models for usb in echo_devices())
+    ):
+        return ""
+    SESSION.adb_off_told = True
+    say(
+        text=f"The {device.title} is on USB, but adb does not answer. It may"
+        " still be booting, and then the run goes on by itself. If it runs its"
+        " firmware with adb off, which this run cannot reach, it has to start in"
+        " its bootrom instead, and the run goes on from there."
+    )
+    if not authorized(cancel=adb_answers):
+        return ""
+    return device.short_gesture
+
+
 def already_held() -> bool:
     live = answering()
     if live is None:
@@ -167,6 +192,9 @@ def awaited() -> State:
         if not said:
             said = True
             say(text=awaiting())
+        gesture = adb_off(what=BOOTROM) if current == State.NONE else ""
+        if gesture:
+            say(text=gesture)
         if time.monotonic() - since > STUCK:
             raise FatalError(
                 message=f"the {known()} has read as {shown(current=current)} for"
@@ -672,13 +700,17 @@ def unseen(
         )
     if silent is not None and time.monotonic() - since > QUIET:
         raise FatalError(message=silent())
-    if said or PROGRESS.open:
+    if PROGRESS.open:
         return said
-    say(
-        text=f"Waiting for the {known()} on USB. A reboot reads this way"
-        " until it comes back. An Echo that shows no light never does:"
-        f" `firebreak {SHORT}` reaches that one."
-    )
+    gesture = adb_off(what=what)
+    if gesture:
+        say(text=gesture)
+    elif not said:
+        say(
+            text=f"Waiting for the {known()} on USB. A reboot reads this way"
+            " until it comes back. An Echo that shows no light never does:"
+            f" `firebreak {SHORT}` reaches that one."
+        )
     return True
 
 

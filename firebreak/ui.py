@@ -153,6 +153,7 @@ class Progress:
 
 @dataclasses.dataclass
 class Session:
+    adb_off_told: bool = False
     boot0_erased: bool = False
     carries: bool | None = None
     dd: str = "dd"
