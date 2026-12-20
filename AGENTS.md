@@ -56,3 +56,5 @@ uvx --with tox-uv tox -e build,test    # pytest and coverage on Python 3.12, or 
   Write and read back through `/dev/block/mmcblk0pN`.
 - An image written with `dd` leaves the partition's old bytes past its end.
   Compare a partition against an image only over the image's exact length.
+- A branch that anyone but bboe pushes to this repository is named
+  `contributor/NAME`. A ruleset refuses any other name.

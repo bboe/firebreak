@@ -57,3 +57,6 @@ which computer you ran it on, or say that you did not.
 
 `main` takes only signed commits, and it is merged by fast-forward. The
 maintainer may rebase and sign your commits before the merge.
+
+With write access to this repository, you can push only branches named
+`contributor/NAME`. Only the maintainer can update `main` or make tags.
