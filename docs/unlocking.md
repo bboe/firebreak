@@ -2168,6 +2168,11 @@ unlock's, not the stock bytes.
   `/adb_keys` equal to the Mac's key and labeled `adb_keys_file`. The Mac
   got a root shell over USB and Wi-Fi; a second adb server with a new key
   got `offline`.
+- Measured on an Echo Link on 5411, 2026-12-20, over Ethernet from the
+  Raspberry Pi that ran its `unlock`: `ro.adb.secure` 1, adbd on port 5555,
+  and `/adb_keys` held the Pi's key alone. The Pi got a root shell. A second
+  computer with another key got `unauthorized` and no shell, and
+  `/adb_keys` and `/data/misc/adb` did not change.
 - Fire OS 6 has no Android framework: `/system` has no `framework` directory
   and no `app_process`, so `pm` cannot run and the updater cannot be hidden
   as on Fire OS 5. The update client is the native `otad` service. It reads
