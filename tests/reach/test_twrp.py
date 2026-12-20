@@ -305,6 +305,31 @@ def test_a_reboot_waits_where_it_was_sent(
 
 
 @pytest.mark.parametrize(
+    ("device", "done"),
+    [(CUPCAKE, ["waited", "cleared"]), (DONUT, [])],
+)
+def test_a_recovery_command_is_cleared_even_where_twrp_never_shows_mtp(
+    *, device: object, done: list[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    said: list[str] = []
+
+    def waited(**_: object) -> None:
+        said.append("waited")
+        raise FatalError(message="TWRP did not finish starting")
+
+    monkeypatch.setattr(name="target", target=twrp.ARGUMENTS, value=None)
+    monkeypatch.setattr(name="device", target=twrp.SESSION, value=device)
+    monkeypatch.setattr(name="wait_for_twrp_start", target=twrp, value=waited)
+    monkeypatch.setattr(
+        name="clear_recovery_command",
+        target=twrp,
+        value=lambda: said.append("cleared"),
+    )
+    twrp.cleared_once_started()
+    assert said == done
+
+
+@pytest.mark.parametrize(
     ("device", "command", "cleared"),
     [
         (CUPCAKE, b"boot-recovery", True),

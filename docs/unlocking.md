@@ -4818,11 +4818,22 @@ the Spot's restore, below.
   command field. `bootonce-bootloader` written the same way started Fire OS
   in 19 s rather than fastboot, and the field read as zeros afterwards.
 - So `keeps_recovery_command` marks the Input. Once TWRP answers, and again at
-  the end of a `restore`, firebreak zeroes the first 32 bytes of `misc` where
-  they hold the recovery command, and reads them back. A backup then reads a
-  clean `misc`, and a run stopped part way does not leave the Input starting
-  TWRP. Any other command is left alone. Where the zeros do not read back,
-  or `misc` cannot be read or written in time, the run warns and goes on.
+  the end of a `restore` and before `reboot` leaves TWRP, firebreak zeroes the
+  first 32 bytes of `misc` where they hold the recovery command, and reads
+  them back. A backup then reads a clean `misc`, and a run stopped part way
+  does not leave the Input starting TWRP. Any other command is left alone.
+  Where the zeros do not read back, or `misc` cannot be read or written in
+  time, the run warns and goes on.
+- Up to 1.14.0, only `unlock`, `stock` and `restore` cleared it, since they
+  wait for TWRP through the step that does. `twrp` reached TWRP another way
+  and did not, and `reboot` did not either, so on 2026-12-20 an Input on
+  rooted 8888 that `twrp` took to TWRP started TWRP again on `reboot`, with
+  `boot-recovery` still in `misc`. Now any run that arrives in TWRP waits for
+  MTP and clears it there, and `reboot` clears it before it restarts. Where
+  MTP does not come up in 30 s, as when it is turned off in TWRP, they clear
+  it then and go on, rather than stop. The same day, on that Input, `reboot`
+  from that TWRP cleared it and started rooted 8888 in 19 s, and a `twrp` from
+  there reached TWRP with the field already zeros.
 - The same flag routes the restart between `unlock fireos6`'s two slot
   installs. The donut asks for fastboot there, then for TWRP from it. On
   2026-12-18 an Input asked that way started the new Fire OS 8888 with adb off,

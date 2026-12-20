@@ -766,6 +766,24 @@ def test_a_prompt_that_adb_ended_is_not_asked_again(
     assert SESSION.adb_off_skipped is None
 
 
+def test_a_reboot_entry_clears_an_echo_input_s_recovery_command_first(
+    *, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    done = reads(
+        monkeypatch=monkeypatch,
+        states=[State.UNLOCKED_TWRP, State.STARTING, State.ROOTED],
+    )
+    monkeypatch.setattr(name="target", target=ARGUMENTS, value="")
+    monkeypatch.setattr(name="device", target=SESSION, value=CUPCAKE)
+    monkeypatch.setattr(
+        name="wait_for_twrp_start",
+        target=twrp,
+        value=lambda **_: done.append("cleared"),
+    )
+    entry.reboot_entry()
+    assert done == ["cleared", "reboot "]
+
+
 def test_a_reboot_entry_leaves_a_running_echo_alone(
     *, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -1013,6 +1031,21 @@ def test_a_twrp_entry_asks_before_it_unlocks_a_named_echo_in_its_bootrom(
         entry.twrp_entry(force=False)
     assert done[-3].startswith("asked: the Echo Dot (3rd Generation) is in its bootrom")
     assert done[-2:] == ["kamakiri_step kit", "stage_kamakiri_recovery"]
+
+
+def test_a_twrp_entry_clears_an_echo_input_s_recovery_command_once_there(
+    *, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    done = reads(monkeypatch=monkeypatch, states=[State.UNLOCKED_TWRP])
+    monkeypatch.setattr(name="target", target=ARGUMENTS, value="")
+    monkeypatch.setattr(name="device", target=SESSION, value=CUPCAKE)
+    monkeypatch.setattr(
+        name="wait_for_twrp_start",
+        target=twrp,
+        value=lambda **_: done.append("cleared"),
+    )
+    entry.twrp_entry(force=False)
+    assert done == ["cleared"]
 
 
 def test_a_twrp_entry_finishes_amonet_v2_again_after_a_pass_that_wrote_only_the_table(

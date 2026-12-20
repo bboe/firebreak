@@ -2,6 +2,15 @@
 
 This project adheres to [Semantic Versioning](https://semver.org).
 
+## Unreleased
+
+### Fixed
+
+- `firebreak twrp` on an Echo Input left `boot-recovery` in `misc`, so the
+  next `firebreak reboot` started TWRP again instead of Fire OS. Both now clear
+  it: `twrp` once TWRP has started, and `reboot` before it leaves TWRP, which
+  also frees an Input left that way by an earlier run.
+
 ## 1.14.0 - 2026-12-20
 
 ### Added

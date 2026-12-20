@@ -28,7 +28,13 @@ from firebreak.reach.bootrom_step import (
 )
 from firebreak.reach.host import run
 from firebreak.reach.kamakiri_step import authorized, kamakiri_step
-from firebreak.reach.twrp import ask_fastboot, clear_boot0, reboot, restart_into_twrp
+from firebreak.reach.twrp import (
+    ask_fastboot,
+    clear_boot0,
+    cleared_once_started,
+    reboot,
+    restart_into_twrp,
+)
 from firebreak.run.identify import POLL, echo_devices, identify
 from firebreak.run.probe import state
 from firebreak.run.route import TWRPS, password_first
@@ -430,6 +436,7 @@ def firmware_from_fastboot() -> None:
 
 
 def firmware_from_twrp() -> None:
+    cleared_once_started()
     reboot(estimate=60, into="", label="starting its firmware")
 
 
@@ -878,6 +885,8 @@ def walk(
             since = revisited(acted=acted, current=current, since=since, tries=tries)
         named_from(current=current)
         if current in goal:
+            if current in TWRPS:
+                cleared_once_started()
             PROGRESS.end()
             arrived = "runs its firmware, read as" if current in RUNNING else "is in"
             passed(message=f"The {known()} {arrived} {shown(current=current)}.")

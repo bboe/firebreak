@@ -189,8 +189,8 @@ def clear_boot0() -> None:
 
 
 def clear_recovery_command() -> None:
-    device = ARGUMENTS.target.device if ARGUMENTS.target else SESSION.device
-    if device is None or not device.keeps_recovery_command:
+    device = recovery_keeper()
+    if device is None:
         return
     try:
         raw = read_sectors(count=TABLE_SECTORS, start=0)
@@ -226,6 +226,15 @@ def clear_recovery_command() -> None:
             f" which this {title()} never clears itself, so it restarts into TWRP"
             f" until the first {BCB_COMMAND_SIZE} bytes of {node} are zeros."
         )
+
+
+def cleared_once_started() -> None:
+    if recovery_keeper() is None:
+        return
+    try:
+        wait_for_twrp_start()
+    except FatalError:
+        clear_recovery_command()
 
 
 def detect_dd(*, asked: Callable[..., str]) -> None:
@@ -354,6 +363,11 @@ def read_sectors(*, count: int, start: int) -> bytes:
 def reboot(*, estimate: int = 40, into: str = "recovery", label: str) -> None:
     run(arguments=["adb", "reboot", *([into] if into else [])], check=True, timeout=60)
     PROGRESS.begin(estimate=estimate, label=label)
+
+
+def recovery_keeper() -> Device | None:
+    device = ARGUMENTS.target.device if ARGUMENTS.target else SESSION.device
+    return device if device is not None and device.keeps_recovery_command else None
 
 
 def restart_into_twrp(*, device: Device) -> None:
