@@ -1,7 +1,7 @@
 """Download what `dot.py create` reads for a device before firebreak runs, or
 keep what a run downloaded into the simulator's cache.
 
-python3 simulator/fetch.py biscuit|cronos|donut|radar|rook|sapphire
+python3 simulator/fetch.py biscuit|cronos|cupcake|donut|radar|rook|sapphire
 python3 simulator/fetch.py --keep
 """
 
@@ -23,6 +23,7 @@ NEEDS = {
         "twrp-3.7.0_9-bboe2-biscuit.img",
     ),
     "cronos": ("amonet-cronos-v2.0.2.zip",),
+    "cupcake": ("kamakiri-cupcake-v1.0.0.zip",),
     "donut": ("kamakiri-donut-v1.0.0.zip",),
     "radar": ("amonet-radar-v1.0.1.zip",),
     "rook": ("amonet-rook-v2.0.0.zip",),

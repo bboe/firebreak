@@ -255,6 +255,22 @@ def test_a_rook_on_an_older_build_gets_the_pinned_system(
             marks=pytest.mark.donut,
         ),
         pytest.param(
+            "cupcake",
+            "stock-booted",
+            ["unlock"],
+            ("installing Fire OS 6 8888, second slot", "is rooted: Fire OS 6"),
+            id="cupcake-unlock",
+            marks=pytest.mark.cupcake,
+        ),
+        pytest.param(
+            "cupcake",
+            "twrp",
+            ["stock"],
+            ("Stock 8888 is written, and the Echo Input is rebooting into it.",),
+            id="cupcake-stock",
+            marks=pytest.mark.cupcake,
+        ),
+        pytest.param(
             "sapphire",
             "stock-booted",
             ["unlock"],

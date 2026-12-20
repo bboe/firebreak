@@ -463,9 +463,14 @@ def usb_devices() -> list:
             "device": (0x1949, 0x01E8, "Amazon", "Alexa"),
             "recovery": (0x18D1, 0xD001, "Amazon", "Echo Show 5"),
         },
+        "cupcake": {
+            "device": (MEDIATEK_VENDOR_ID, 0x201C, "MediaTek", "AEOCK"),
+            "recovery": (0x18D1, 0x4EE2, "Amazon", "Echo Input"),
+            "unauthorized": (MEDIATEK_VENDOR_ID, 0x201C, "MediaTek", "AEOCK"),
+        },
         "donut": {
             "device": (MEDIATEK_VENDOR_ID, 0x201C, "MediaTek", "AEODN"),
-            "recovery": (0x18D1, 0xD001, "Amazon", "Echo Dot (3rd Gen)"),
+            "recovery": (0x18D1, 0x4EE2, "Amazon", "Echo Dot (3rd Gen)"),
             "unauthorized": (MEDIATEK_VENDOR_ID, 0x201C, "MediaTek", "AEODN"),
         },
         "radar": {

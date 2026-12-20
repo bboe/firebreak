@@ -13,7 +13,7 @@ import pytest
 if TYPE_CHECKING:
     from collections.abc import Iterator
 
-DEVICES = ("biscuit", "cronos", "donut", "radar", "rook", "sapphire")
+DEVICES = ("biscuit", "cronos", "cupcake", "donut", "radar", "rook", "sapphire")
 HERE = pathlib.Path(__file__).resolve().parent.parent
 PROMPTS = {
     re.compile(r"Start the .*'s fastboot\."): "gesture",

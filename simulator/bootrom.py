@@ -80,6 +80,9 @@ KAMAKIRI_COMMANDS = frozenset({
     0x6000,
 })
 KAMAKIRI_PAYLOAD = 0x100A00
+KAMAKIRI_STAGE2_COMMANDS = {
+    "cupcake": (KAMAKIRI_COMMANDS - {0x1003, 0x1004}) | {0x1001},
+}
 LADDER = frozenset(range(2, 17))
 LINE_CODING = bytes.fromhex("00c20100000008")
 LOAD_STAGE2 = 0x4000
@@ -450,11 +453,13 @@ class Jumped(Exception):  # ruff: ignore[error-suffix-on-exception-name]
 
 
 class Payload:
-    def __init__(self, *, bootrom: Bootrom, emmc: Emmc, version: str) -> None:
+    def __init__(
+        self, *, bootrom: Bootrom, device: str, emmc: Emmc, version: str
+    ) -> None:
         self.area = 0
         self.bootrom = bootrom
         self.commands = {
-            "stage2": KAMAKIRI_COMMANDS,
+            "stage2": KAMAKIRI_STAGE2_COMMANDS.get(device, KAMAKIRI_COMMANDS),
             "v1.1.0": V1_COMMANDS,
         }.get(version, frozenset(Command))
         self.emmc = emmc
@@ -733,12 +738,17 @@ def claim(*, port: Port) -> dict | None:
     return None
 
 
-def driven(*, bootrom: Bootrom, container: str) -> str:
+def driven(*, bootrom: Bootrom, container: str, device: str) -> str:
     version = bootrom.serve()
     if version == "stage1":
         version = stage1(bootrom=bootrom)
     bootrom.recorder.say(tool="payload", words=["ready", version])
-    payload = Payload(bootrom=bootrom, emmc=Emmc(container=container), version=version)
+    payload = Payload(
+        bootrom=bootrom,
+        device=device,
+        emmc=Emmc(container=container),
+        version=version,
+    )
     payload.serve()
     return "bootloader" if payload.fastboot else "system"
 
@@ -790,7 +800,9 @@ def main() -> int:
                 target=watch,
             ).start()
         try:
-            into = driven(bootrom=bootrom, container=state["container"])
+            into = driven(
+                bootrom=bootrom, container=state["container"], device=state["device"]
+            )
         except Watchdog:
             if handoff:
                 bootrom.recorder.say(tool="bootrom", words=["handoff"])

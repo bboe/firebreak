@@ -1,9 +1,9 @@
 """Simulate an Echo Dot (2nd Generation), an Echo (2nd Generation), an Echo
-Dot (3rd Generation), an Echo Spot, an Echo Show 5 (2nd Generation) or an Echo
-Link for firebreak.
+Dot (3rd Generation), an Echo Spot, an Echo Show 5 (2nd Generation), an Echo
+Input or an Echo Link for firebreak.
 
 python3 simulator/dot.py create [--cache DIR]
-    [--device biscuit|cronos|donut|radar|rook|sapphire]
+    [--device biscuit|cronos|cupcake|donut|radar|rook|sapphire]
     [--runner PID]
     [--start fastboot|no-light|stock-booted|twrp] [--stock BUILD]
 python3 simulator/dot.py plug
@@ -269,6 +269,24 @@ DEVICES = {
         },
         "table": CRONOS_TABLE,
     },
+    "cupcake": {
+        "boot_bytes": 4194304,
+        "default_stock": "8338",
+        "device_type": "A1JJ0KFC4ZPNJ3",
+        "hardware": 0x8167,
+        "kaeru": "bin/kaeru-cupcake.bin",
+        "kaeru_reads_misc": False,
+        "kit": "kamakiri-cupcake-v1.0.0.zip",
+        "model": "AEOCK",
+        "sectors": 7634944,
+        "stocks": {
+            "8338": {
+                "lk": "6f7225e-20230407_012241",
+                "name": "Fire OS 6.5.7.5 (NS6575/8338)",
+            },
+        },
+        "table": DONUT_TABLE,
+    },
     "donut": {
         "boot_bytes": 4194304,
         "device_type": "A32DOYMUN6DTXA",
@@ -355,6 +373,7 @@ TOOL_CACHE = "firebreak"
 TWRPS = {
     "bboe": "3.7.0_9-bboe2",
     "cronos": "3.7.0_9-0",
+    "cupcake": "3.7.0_9-0",
     "donut": "3.7.0_9-0",
     "rook": "3.7.0_9-0",
     "sapphire": "3.7.0_9-0",
@@ -788,7 +807,13 @@ def decide_kamakiri(*, facts: dict, into: str, lk: str, state: dict) -> dict:  #
     kaeru = identify(prefixes=facts["prefixes"].get("expdb", {}), table=known["kaeru"])
     description = stock_description(facts=facts, state=state)
     slot = facts["active"] or "a"
-    marker = kaeru and facts.get("misc_bootonce")
+    reads_misc = DEVICES[device].get("kaeru_reads_misc", True)
+    marker = kaeru and reads_misc and facts.get("misc_bootonce")
+    ignored = (
+        {"consumed": "misc", "consumed_bytes": BOOTONCE_BYTES}
+        if (kaeru and not reads_misc and facts.get("misc_bootonce"))
+        else {}
+    )
     recovering = kaeru and facts.get("misc_recovery")
     if into in FASTBOOT_INTO or marker:
         slots = {"current-slot": slot, "slot-count": "2"} if kaeru else {}
@@ -813,7 +838,7 @@ def decide_kamakiri(*, facts: dict, into: str, lk: str, state: dict) -> dict:  #
         if twrp is None:
             return {**none, "why": "swdl holds no TWRP this simulator knows"}
         return {
-            "consumed": "misc" if recovering else None,
+            "consumed": "misc" if recovering and reads_misc else None,
             "consumed_bytes": BOOTONCE_BYTES,
             "flavor": "twrp-3.7.0",
             "lk": lk,
@@ -834,6 +859,7 @@ def decide_kamakiri(*, facts: dict, into: str, lk: str, state: dict) -> dict:  #
         return {**none, "why": f"system_{slot} holds no OS this simulator knows"}
     if facts.get(f"root_adb_{slot}"):
         return {
+            **ignored,
             "flavor": "fire-os-6",
             "lk": lk,
             "mode": "device",
@@ -851,7 +877,7 @@ def decide_kamakiri(*, facts: dict, into: str, lk: str, state: dict) -> dict:  #
             },
             "uid": 0,
         }
-    return {"lk": lk, "mode": "unauthorized"}
+    return {**ignored, "lk": lk, "mode": "unauthorized"}
 
 
 def decide_one_slot(*, facts: dict, into: str, lk: str | None, state: dict) -> dict:  # ruff: ignore[too-many-return-statements]

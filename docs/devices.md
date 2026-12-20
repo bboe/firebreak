@@ -1273,7 +1273,9 @@ read as biscuit's are.
 ## cupcake
 
 The Echo Input of 2018, model `AEOCK`. Read from every OTA ftvdb lists, and none
-is Fire OS 5. No kit here unlocks it, and no route reaches it.
+is Fire OS 5. kamakiri-cupcake v1.0.0 unlocks it, and `unlock fireos6` roots it
+on 8888; [unlocking.md](unlocking.md#echo-input) has what was read and run on
+an Input.
 
 ### Builds
 
@@ -1312,7 +1314,8 @@ read as biscuit's are.
 
 - Every cupcake OTA is an A/B payload OTA, so every hash is the one in its
   `payload.bin` manifest, and none carries the erased-block caveat.
-- Nothing here has looked inside a cupcake, and none has been seen here.
+- One Input has run firebreak's routes:
+  [unlocking.md](unlocking.md#echo-input).
 
 ## octave
 
