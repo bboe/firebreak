@@ -255,6 +255,22 @@ def test_a_rook_on_an_older_build_gets_the_pinned_system(
             marks=pytest.mark.donut,
         ),
         pytest.param(
+            "sapphire",
+            "stock-booted",
+            ["unlock"],
+            ("installing boot-root", "is rooted: Fire OS 6.5.6.4 (NS6564/5411)"),
+            id="sapphire-unlock",
+            marks=pytest.mark.sapphire,
+        ),
+        pytest.param(
+            "sapphire",
+            "twrp",
+            ["stock"],
+            ("Stock 5411 is written, and the Echo Link is rebooting into it.",),
+            id="sapphire-stock",
+            marks=pytest.mark.sapphire,
+        ),
+        pytest.param(
             "cronos",
             "fastboot",
             ["unlock"],

@@ -1,9 +1,9 @@
 #!/bin/sh
-# Usage: [DEVICE=radar|donut|rook|cronos] [START=no-light|twrp|stock-booted|unplugged|fireos5] [STOCK=BUILD] simulator/run.sh OUT TARGET [FLAG...]
+# Usage: [DEVICE=radar|donut|rook|cronos|sapphire] [START=no-light|twrp|stock-booted|unplugged|fireos5] [STOCK=BUILD] simulator/run.sh OUT TARGET [FLAG...]
 # Create a fresh simulated Dot, or with DEVICE=radar an Echo (2nd
 # Generation), with DEVICE=donut an Echo Dot (3rd Generation), with
-# DEVICE=rook an Echo Spot (1st Generation) and with DEVICE=cronos an Echo
-# Show 5 (2nd Generation), whose button is held into its bootrom when firebreak asks, in stock fastboot or,
+# DEVICE=rook an Echo Spot (1st Generation), with DEVICE=cronos an Echo
+# Show 5 (2nd Generation) and with DEVICE=sapphire an Echo Link, whose button is held into its bootrom when firebreak asks, in stock fastboot or,
 # with START=no-light,
 # unplugged with boot0 erased and plugged in when firebreak asks for the
 # short. START=twrp starts it unlocked with amonet v2, in that TWRP, and
@@ -59,10 +59,10 @@ if [ "$start" = fireos5 ]; then
 fi
 set -- env PYTHONPATH="$here/.." "$python" -m firebreak "$target" --no-update-check "$@"
 : > "$out.log"
-if [ "$start" = no-light ] || [ "$start" = unplugged ] || [ "$device" = donut ]; then
+if [ "$start" = no-light ] || [ "$start" = unplugged ] || [ "$device" = donut ] || [ "$device" = sapphire ]; then
     (
         trap 'exit 0' TERM
-        until grep -qE "test point and plug it in|start it in its bootrom|on USB. Connect it|Waiting for an Echo to appear" "$out.log"; do sleep 0.5; done
+        until tr '\n' ' ' < "$out.log" | grep -qE "test point and plug it in|start it in its bootrom|on USB. Connect it|Waiting for an Echo to appear"; do sleep 0.5; done
         "$python" "$here/dot.py" plug >/dev/null
     ) &
     plugger=$!

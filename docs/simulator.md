@@ -26,6 +26,8 @@ DEVICE=rook STOCK=690917620 simulator/run.sh OUT unlock --force
 DEVICE=cronos simulator/run.sh OUT unlock
 DEVICE=cronos simulator/run.sh OUT restore --force --only-userdata BACKUP
 DEVICE=cronos START=twrp simulator/run.sh OUT stock --force
+DEVICE=sapphire START=stock-booted simulator/run.sh OUT unlock
+DEVICE=sapphire START=twrp simulator/run.sh OUT stock 5411
 uvx --with tox-uv tox -e simulator                # every simulator test
 uvx --with tox-uv tox -e simulator -- -m donut     # one device's
 uvx --with tox-uv tox -e simulator -- -k donut-unlock  # one test
@@ -51,7 +53,9 @@ must not write boot0, and a `stock` from TWRP, which must write boot0's
 second pair before its first and never clear it, then an `unlock` from it,
 and on a cronos `unlock` from stock fastboot, with `--factory-reset` from
 TWRP, a backup and its `restore --only-userdata`, and a `stock` from TWRP,
-checked as the rook's, then an `unlock` from it. The
+checked as the rook's, then an `unlock` from it, and on a sapphire `unlock`
+from stock 5411, which keeps that build, the only one, and installs only
+`boot-root.zip`, and a `stock` from TWRP. The
 entry tests cover the entry
   commands. The two older stocks are there for the 2022 fastbrick, which a start
   on 8349 never reaches. Otherwise which build a route starts from is the unit
@@ -63,15 +67,15 @@ entry tests cover the entry
   `FIREBREAK_SIM_CACHE`, such as `~/.cache/firebreak-sim-gw0`, so each worker
   runs its own Dot.
 - `.github/workflows/simulator.yml` runs them on GitHub's Ubuntu runners in
-  seven jobs, all at once: biscuit's entry tests, its Fire OS 5 move, its other
-  routes, donut's tests, radar's, rook's and cronos's. Each job runs its tests
-  with `-n auto`, a Dot per CPU. A job per route took 14 jobs, and a free plan
-  runs 20 at once, so a new test queued behind the others. On 2026-11-29 the
-  five jobs then run took 3m 28s, where 14 took 4m 0s to 4m 12s. A Dot that
-  shares a runner with 3 others takes 10% to 30% longer per test. biscuit's 24
-  tests kept 4 Dots busy for 5 minutes in one job, and the Fire OS 5 move, the
-  longest test, took 209 s next to 3 other Dots, so biscuit's tests run in three
-  jobs. A pull request or a push to main that touches `firebreak/`,
+  eight jobs, all at once: biscuit's entry tests, its Fire OS 5 move, its other
+  routes, donut's tests, radar's, rook's, cronos's and sapphire's. Each job runs
+  its tests with `-n auto`, a Dot per CPU. A job per route took 14 jobs, and a
+  free plan runs 20 at once, so a new test queued behind the others. On
+  2026-11-29 the five jobs then run took 3m 28s, where 14 took 4m 0s to 4m 12s.
+  A Dot that shares a runner with 3 others takes 10% to 30% longer per test.
+  biscuit's 24 tests kept 4 Dots busy for 5 minutes in one job, and the Fire OS
+  5 move, the longest test, took 209 s next to 3 other Dots, so biscuit's tests
+  run in three jobs. A pull request or a push to main that touches `firebreak/`,
   `simulator/`, `pyproject.toml` or the workflow runs every test, as does a run
   started by hand. It is not a required check, so a slow run never holds up a
   merge. `simulator/fetch.py` first downloads what `dot.py create` reads for the
@@ -230,6 +234,15 @@ entry tests cover the entry
   `lk_build_desc` does not change. Its Fire OS is Android 7.1, so its adb has
   the shell protocol. On USB its Fire OS is `1949:01e8` `Alexa`, and its TWRP is
   `18d1:d001` `Echo Show 5`.
+- `DEVICE=sapphire` makes an Echo Link. It is the donut with these changes,
+  read from a Link's `firebreak report` on 2026-12-20 or from 5411's OTA. Its
+  table is the donut's 16 partitions at the same starts, but userdata fills a
+  7,733,248-sector disk, and its boot areas are 2 MiB. Its stock is Fire OS
+  6.5.6.4 (NS6564/5411), its IDME names `A27VEYGQBW3YR5`, and its stock LKs
+  and TEEs hold the kit's `lk-sapphire.bin` and `tee-sapphire.bin`, which are
+  5411's. On USB its rooted Fire OS is `0e8d:201c` `AEOSP`, and its TWRP is
+  `18d1:4ee2` `Echo Link`. The report did not read the TWRP's manufacturer, so
+  it is `Amazon`, as on the radar.
 - A donut's `adb reboot recovery` from TWRP starts Fire OS, not TWRP, as it
   did on hardware once, on 2026-11-08, between the two slot installs of an
   `unlock --factory-reset`. From Fire OS it starts TWRP, as it did on
@@ -244,9 +257,9 @@ entry tests cover the entry
   fastbrick; a donut after `unlock fireos6 --factory-reset`, writing both
   system slots, cache, userdata and boot0; and a donut after `stock 8344`,
   which locks it, through its bootrom. Each kept the Echo's own boot count.
-- A donut needs no short. `run.sh` holds its action button when firebreak asks
-  for the bootrom: `dot.py plug` restarts it into the bootrom whatever it was
-  doing, which is what the hold does on hardware.
+- A donut or a Link needs no short. `run.sh` holds its action button when
+  firebreak asks for the bootrom: `dot.py plug` restarts it into the bootrom
+  whatever it was doing, which is what the hold does on hardware.
 - `dot.py unplug` takes the Echo's power away and leaves it dark, and
   `dot.py cycle` gives it back with no button held. A `restore` that starts
   with nothing on USB, cycled once it says it waits for the Echo, reaches a

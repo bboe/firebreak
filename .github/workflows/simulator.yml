@@ -55,6 +55,7 @@ jobs:
           - { device: donut, run: donut, select: -m donut }
           - { device: radar, run: radar, select: -m radar }
           - { device: rook, run: rook, select: -m rook }
+          - { device: sapphire, run: sapphire, select: -m sapphire }
 
 name: Simulator
 

@@ -1,7 +1,9 @@
-"""Simulate an Echo Dot (2nd Generation), an Echo (2nd Generation) or an Echo
-Dot (3rd Generation) for firebreak.
+"""Simulate an Echo Dot (2nd Generation), an Echo (2nd Generation), an Echo
+Dot (3rd Generation), an Echo Spot, an Echo Show 5 (2nd Generation) or an Echo
+Link for firebreak.
 
-python3 simulator/dot.py create [--cache DIR] [--device biscuit|donut|radar]
+python3 simulator/dot.py create [--cache DIR]
+    [--device biscuit|cronos|donut|radar|rook|sapphire]
     [--runner PID]
     [--start fastboot|no-light|stock-booted|twrp] [--stock BUILD]
 python3 simulator/dot.py plug
@@ -188,6 +190,7 @@ ROOK_TABLE = (
     ("cache", 3533824, 524286),
     ("userdata", 4058110, 11215457),
 )
+SAPPHIRE_TABLE = (*DONUT_TABLE[:-1], ("userdata", 4475904, 3257311))
 SECTOR = 512
 SERIAL = "G090SIM000000001"
 SHELL_UID = 2000
@@ -328,6 +331,23 @@ DEVICES = {
         },
         "table": ROOK_TABLE,
     },
+    "sapphire": {
+        "boot_bytes": 2097152,
+        "default_stock": "5411",
+        "device_type": "A27VEYGQBW3YR5",
+        "hardware": 0x8167,
+        "kaeru": "bin/kaeru-sapphire.bin",
+        "kit": "kamakiri-sapphire-v1.0.0.zip",
+        "model": "AEOSP",
+        "sectors": 7733248,
+        "stocks": {
+            "5411": {
+                "lk": "6f7225e-20230407_000633",
+                "name": "Fire OS 6.5.6.4 (NS6564/5411)",
+            },
+        },
+        "table": SAPPHIRE_TABLE,
+    },
 }
 TABLE_BACKUP_SECTORS = 33
 TABLE_PRIMARY_SECTORS = 34
@@ -337,6 +357,7 @@ TWRPS = {
     "cronos": "3.7.0_9-0",
     "donut": "3.7.0_9-0",
     "rook": "3.7.0_9-0",
+    "sapphire": "3.7.0_9-0",
     "v1": "3.2.3-0",
     "v2": "3.7.0_9-0",
 }
@@ -593,7 +614,7 @@ def create(
         )
     if "kit" in spec:
         with zipfile.ZipFile(cache / spec["kit"]) as kit:
-            tee = member(archive=kit, suffix="bin/tee-donut.bin")
+            tee = member(archive=kit, suffix=f"bin/tee-{device}.bin")
         stock[f"{BY_NAME}/tee1"] = stock[f"{BY_NAME}/tee2"] = tee
     device_type = (
         f"\0device_type_id\0{spec['device_type']}\0".encode()
@@ -1215,7 +1236,7 @@ def known_images(*, cache: pathlib.Path, description: str, device: str) -> dict:
                     ]
                 },
                 "recovery": {
-                    "donut": [member(archive=kit, suffix="bin/twrp-donut.img")]
+                    device: [member(archive=kit, suffix=f"bin/twrp-{device}.img")]
                 },
             }
         return {
@@ -1911,7 +1932,7 @@ def stock_description(*, facts: dict, state: dict) -> str:
 def stock_lk(*, cache: pathlib.Path, description: str, device: str) -> bytes:
     if "kit" in DEVICES[device]:
         with zipfile.ZipFile(cache / DEVICES[device]["kit"]) as kit:
-            return member(archive=kit, suffix="bin/lk-donut.bin")
+            return member(archive=kit, suffix=f"bin/lk-{device}.bin")
     return (
         (f"SIM STOCK LK {description}\0product\0{device.upper()}\0")
         .encode()
@@ -2077,12 +2098,13 @@ def write_image(*, local: pathlib.Path, node: str, seek: int = 0, state: dict) -
 
 
 def write_kamakiri(*, state: dict) -> None:
+    device = state["device"]
     write_chain(
-        archive=DEVICES[state["device"]]["kit"],
+        archive=DEVICES[device]["kit"],
         images=(
-            ("tee1", "bin/tee-donut-payload.bin"),
-            ("expdb", DEVICES[state["device"]]["kaeru"]),
-            ("swdl", "bin/twrp-donut.img"),
+            ("tee1", f"bin/tee-{device}-payload.bin"),
+            ("expdb", DEVICES[device]["kaeru"]),
+            ("swdl", f"bin/twrp-{device}.img"),
         ),
         state=state,
     )

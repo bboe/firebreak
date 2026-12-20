@@ -13,7 +13,7 @@ import pytest
 if TYPE_CHECKING:
     from collections.abc import Iterator
 
-DEVICES = ("biscuit", "cronos", "donut", "radar", "rook")
+DEVICES = ("biscuit", "cronos", "donut", "radar", "rook", "sapphire")
 HERE = pathlib.Path(__file__).resolve().parent.parent
 PROMPTS = {
     re.compile(r"Start the .*'s fastboot\."): "gesture",
@@ -52,6 +52,7 @@ def answer_when_asked(*, log: pathlib.Path, stop: threading.Event) -> threading.
     def watch() -> None:
         while not stop.wait(timeout=0.2):
             said = log.read_text(encoding="utf-8") if log.is_file() else ""
+            said = said.replace("\n", " ")
             for prompt, action in PROMPTS.items():
                 if prompt.search(said):
                     subprocess.run(

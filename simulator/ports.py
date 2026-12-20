@@ -366,7 +366,7 @@ def install_libusb(*, module: ModuleType) -> None:
             os.close(control)
         return ""
 
-    module.authorize = lambda: True
+    module.authorize = lambda **_: True
     module.bootrom_seen = bootrom_seen
     module.open_bootrom = open_bootrom
     module.trigger = trigger
@@ -476,6 +476,11 @@ def usb_devices() -> list:
         "rook": {
             "device": (0x1949, 0x0132, "Amazon", "Alexa"),
             "recovery": (0x18D1, 0xD001, "Amazon", "Echo Spot"),
+        },
+        "sapphire": {
+            "device": (MEDIATEK_VENDOR_ID, 0x201C, "MediaTek", "AEOSP"),
+            "recovery": (0x18D1, 0x4EE2, "Amazon", "Echo Link"),
+            "unauthorized": (MEDIATEK_VENDOR_ID, 0x201C, "MediaTek", "AEOSP"),
         },
     }[state.get("device", "biscuit")].get(mode)
     if found is None:
