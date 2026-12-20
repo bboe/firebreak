@@ -1,4 +1,4 @@
-# CLAUDE.md
+# AGENTS.md
 
 firebreak changes the firmware on three Echoes over USB: the Echo Dot (2nd
 Generation) (model RS03QR, codename biscuit), the Echo (2nd Generation)
