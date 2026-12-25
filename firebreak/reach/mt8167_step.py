@@ -50,11 +50,14 @@ def gate(*, unlock: Unlock) -> None:
         )
 
 
-def mt8167_step(*, source: pathlib.Path, unlock: Unlock) -> bool:
+def mt8167_step(*, phase: int, source: pathlib.Path, unlock: Unlock) -> bool:
     gate(unlock=unlock)
+    passes = unlock.passes
+    steps = ", ".join(step.label for step in passes[phase])
+    note = f", pass {phase + 1} of {len(passes)}" if len(passes) > 1 else ""
     say(
         text=f"The {title()} is a stock {unlock.device.title} in fastboot, ready for"
-        f" {unlock.name}."
+        f" {unlock.name}{note}: {steps}."
     )
     raise FatalError(
         message=not_enabled(source=source, unlock=unlock),

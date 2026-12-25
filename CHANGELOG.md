@@ -11,7 +11,9 @@ This project adheres to [Semantic Versioning](https://semver.org).
   echo-mt8167 v1.0.3 unlock by [Devily0204](https://github.com/Devily0204),
   used by permission and with credit. `unlock` roots the Fire OS already on
   the Echo in place, over fastboot through a RAM recovery, writing root adb
-  into the unused boot slot; the system and the data are untouched. Their
+  into the unused boot slot; the system and the data are untouched. doebrite's
+  from-stock route runs in two passes with a power-cycle between, to expand its
+  boot slots before the write, where crumpet's runs in one. Their
   bootrom answers as a donut's does, so a run that meets one with no
   `--device` asks which Echo it is. The on-device write is not enabled yet: a
   locked NAND Echo has no bootrom or recovery slot to fall back on, nothing

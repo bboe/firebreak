@@ -4983,6 +4983,28 @@ region, so the locked bootloader starts it. doebrite has a clock face; the kit
 does not drive it, so `firebreak` would show no progress on it, where it shows
 a run's progress on the Echo Spot's screen.
 
+#### doebrite's two passes
+
+A doebrite that still has the stock "shared-slot" GPT cannot be rooted in one
+RAM-recovery session. Expanding its boot slots to 64 MiB rewrites the GPT, but
+the running recovery still sees the old geometry; the new layout takes hold
+only on a fresh boot. So the route runs in two passes with a power-cycle
+between them: the first stages the recovery, expands the slots and repairs the
+boot control block, and powers the Echo off; the operator re-enters fastboot;
+the second stages a fresh recovery, writes the boot slot, activates it and
+powers off. Devily0204's kit enforces this — asked to continue in the same
+session after the GPT upgrade, it refuses and tells the operator to power-cycle
+first. crumpet has one pass: its bootchain is the donor preloader and TEE1, so
+no slot geometry changes and no power-cycle is needed. A doebrite whose slots
+are already 64 MiB skips the first pass.
+
+`firebreak` models this in the unlock's plan: each `PowerOff` that is not the
+last ends a pass, and the route gives each pass its own stage, the doebrite's
+first ending in a new `nand-bootchain` state that the second resumes from. The
+plan, the passes and the states are in place; what enabling the write still
+owes is for `probe` to tell an expanded doebrite in fastboot from a stock one,
+which needs the hardware to measure.
+
 `firebreak` carries this plan as a device and an unlock each, family
 `echo-mt8167`, sourced from Devily0204's release and pinned by its SHA-256. It
 checks what it can read before it would write: that the Echo is in fastboot,

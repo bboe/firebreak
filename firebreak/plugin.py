@@ -234,6 +234,19 @@ class Unlock:
     def name(self) -> str:
         return f"{self.family}-{self.device.name}-v{self.version}"
 
+    @property
+    def passes(self) -> tuple[tuple[Step, ...], ...]:
+        result: list[tuple[Step, ...]] = []
+        current: list[Step] = []
+        for step in self.plan:
+            current.append(step)
+            if isinstance(step, PowerOff):
+                result.append(tuple(current))
+                current = []
+        if current:
+            result.append(tuple(current))
+        return tuple(result)
+
     def unmet(self) -> frozenset[Feature]:
         return self.requires - self.device.features
 

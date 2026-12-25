@@ -8,12 +8,21 @@ import pytest
 
 from firebreak import cache
 from firebreak.commands import stock
-from firebreak.devices import BISCUIT, DOEBRITE, DONUT, RADAR, TARGETS, biscuit, radar
+from firebreak.devices import (
+    BISCUIT,
+    CRUMPET,
+    DOEBRITE,
+    DONUT,
+    RADAR,
+    TARGETS,
+    biscuit,
+    radar,
+)
 from firebreak.devices.biscuit import BUILDS
 from firebreak.devices.cupcake import CUPCAKE
 from firebreak.devices.rook import ROOK
 from firebreak.devices.sapphire import SAPPHIRE
-from firebreak.plugin import Author, ClearBoot0Header, Device
+from firebreak.plugin import ActivateSlot, Author, ClearBoot0Header, Device
 from firebreak.reach import twrp
 from firebreak.run import identify, route, unlock
 from firebreak.run.fireos import install, migrate, root
@@ -588,28 +597,42 @@ def test_a_kamakiri_route_runs_the_stage_its_target_asks_for_from_twrp(
 def test_a_nand_echo_runs_its_unlock_from_its_stock_fastboot(
     *, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    target = TARGETS[DOEBRITE]["fireos6"]
-    monkeypatch.setattr(name="target", target=route.ARGUMENTS, value=target)
+    doebrite_target = TARGETS[DOEBRITE]["fireos6"]
+    monkeypatch.setattr(name="target", target=route.ARGUMENTS, value=doebrite_target)
     table = route.stages()
-    assert set(table) == {route.State.STOCK_FASTBOOT}
-    stage = table[route.State.STOCK_FASTBOOT]
-    assert stage.then == target.goal
-    assert stage.needs == (target.unlock.source,)
+    assert set(table) == {route.State.STOCK_FASTBOOT, route.State.NAND_BOOTCHAIN}
+    first = table[route.State.STOCK_FASTBOOT]
+    second = table[route.State.NAND_BOOTCHAIN]
+    assert first.then == route.State.NAND_BOOTCHAIN
+    assert second.then == doebrite_target.goal
+    assert first.needs == second.needs == (doebrite_target.unlock.source,)
+    assert (first.steps, second.steps) == (3, 4)
+
+    crumpet_target = TARGETS[CRUMPET]["fireos6"]
+    monkeypatch.setattr(name="target", target=route.ARGUMENTS, value=crumpet_target)
+    crumpet_table = route.stages()
+    assert set(crumpet_table) == {route.State.STOCK_FASTBOOT}
+    only = crumpet_table[route.State.STOCK_FASTBOOT]
+    assert only.then == crumpet_target.goal
+    assert only.steps == 5
+
     seen: dict[str, object] = {}
 
-    def fake_step(*, source: object, unlock: object) -> bool:
+    def fake_step(*, phase: int, source: object, unlock: object) -> bool:
         seen["source"] = source
         seen["unlock"] = unlock
+        seen["phase"] = phase
         return True
 
     monkeypatch.setattr(
         name="unpack", target=route, value=lambda *, download: ("unpacked", download)
     )
     monkeypatch.setattr(name="mt8167_step", target=route, value=fake_step)
-    assert route.stage_nand_unlock() is True
+    assert route.stage_nand_unlock(phase=1) is True
     assert seen == {
-        "source": ("unpacked", target.unlock.source),
-        "unlock": target.unlock,
+        "phase": 1,
+        "source": ("unpacked", crumpet_target.unlock.source),
+        "unlock": crumpet_target.unlock,
     }
 
 
@@ -1691,6 +1714,14 @@ def test_an_unlock_credits_only_what_it_has(
     )
     route.credit_note(target=dataclasses.replace(target, unlock=None))
     assert capsys.readouterr().out == expected
+
+
+def test_an_unlock_flushes_a_pass_that_does_not_end_in_a_power_off() -> None:
+    unlock = TARGETS[CRUMPET]["fireos6"].unlock
+    extra = ActivateSlot()
+    trimmed = dataclasses.replace(unlock, plan=(*unlock.plan, extra))
+    assert len(trimmed.passes) == 2
+    assert trimmed.passes[-1] == (extra,)
 
 
 def test_each_target_has_its_route_s_stages(*, monkeypatch: pytest.MonkeyPatch) -> None:

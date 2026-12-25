@@ -12,6 +12,7 @@ class State(enum.Enum):
     BOOTED = "booted"
     BOOTROM = "bootrom"
     EMOS = "emos"
+    NAND_BOOTCHAIN = "nand-bootchain"
     NONE = "none"
     NO_SYSTEM = "no-system"
     PRELOADER = "preloader"
@@ -30,6 +31,7 @@ SHOWN = {
     State.AMONET_FIREOS5_FASTBOOT: "unlocked fastboot",
     State.AMONET_FIREOS5_TWRP: "TWRP",
     State.AMONET_TWRP_BOOT_MOVED: "TWRP",
+    State.NAND_BOOTCHAIN: "bootchain fastboot",
     State.STOCK_FASTBOOT: "stock fastboot",
     State.STOCK_FIREOS5_FASTBOOT: "stock fastboot",
     State.UNLOCKED_BOOTED: "rooted Fire OS 6",

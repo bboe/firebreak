@@ -40,12 +40,24 @@ def test_a_device_not_in_fastboot_is_refused(
         mt8167_step.gate(unlock=doebrite.ECHO_MT8167_V1_0_3)
 
 
+def test_a_doebrite_second_pass_is_also_gated(
+    *, monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path
+) -> None:
+    arm(monkeypatch=monkeypatch, values=STOCK)
+    with pytest.raises(FatalError, match="not enabled in this build"):
+        mt8167_step.mt8167_step(
+            phase=1, source=tmp_path, unlock=doebrite.ECHO_MT8167_V1_0_3
+        )
+
+
 def test_a_stock_crumpet_is_recognised_and_credits_devily(
     *, monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path
 ) -> None:
     arm(monkeypatch=monkeypatch, values=STOCK_CRUMPET)
     with pytest.raises(FatalError, match="echo-mt8167-installer"):
-        mt8167_step.mt8167_step(source=tmp_path, unlock=crumpet.ECHO_MT8167_V1_0_3)
+        mt8167_step.mt8167_step(
+            phase=0, source=tmp_path, unlock=crumpet.ECHO_MT8167_V1_0_3
+        )
 
 
 def test_a_stock_doebrite_passes_the_gate_but_the_write_is_not_enabled(
@@ -53,7 +65,9 @@ def test_a_stock_doebrite_passes_the_gate_but_the_write_is_not_enabled(
 ) -> None:
     arm(monkeypatch=monkeypatch, values=STOCK)
     with pytest.raises(FatalError, match="not enabled in this build"):
-        mt8167_step.mt8167_step(source=tmp_path, unlock=doebrite.ECHO_MT8167_V1_0_3)
+        mt8167_step.mt8167_step(
+            phase=0, source=tmp_path, unlock=doebrite.ECHO_MT8167_V1_0_3
+        )
 
 
 def test_an_already_unlocked_device_is_refused(

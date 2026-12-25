@@ -125,6 +125,7 @@ INSTALLED_FROM = {
 KAMAKIRI_REBOOTS = frozenset({State.UNLOCKED_BOOTED, State.BOOTED})
 KAMAKIRI_TIMED = frozenset({State.BOOTROM, State.UNLOCKED_FASTBOOT})
 LOCKED_FASTBOOTS = frozenset({State.STOCK_FASTBOOT, State.STOCK_FIREOS5_FASTBOOT})
+NAND_FASTBOOTS = (State.STOCK_FASTBOOT, State.NAND_BOOTCHAIN)
 POWER_CYCLE = 60
 PROP_READ = "prop-read"
 RESTARTS = 5
@@ -437,14 +438,21 @@ def marked_prop(*, name: str) -> str | None:
 
 def nand_stages() -> dict[State, Stage]:
     unlock = NAND_UNLOCKS[ARGUMENTS.target.device]
-    return {
-        State.STOCK_FASTBOOT: Stage(
+    passes = unlock.passes
+    table: dict[State, Stage] = {}
+    for index, steps in enumerate(passes):
+        then = (
+            NAND_FASTBOOTS[index + 1]
+            if index + 1 < len(passes)
+            else ARGUMENTS.target.goal
+        )
+        table[NAND_FASTBOOTS[index]] = Stage(
             needs=(unlock.source,),
-            run=stage_nand_unlock,
-            steps=len(unlock.plan),
-            then=ARGUMENTS.target.goal,
-        ),
-    }
+            run=functools.partial(stage_nand_unlock, phase=index),
+            steps=len(steps),
+            then=then,
+        )
+    return table
 
 
 def needed(*, start: State, table: dict[State, Stage]) -> list[Need]:
@@ -1030,9 +1038,11 @@ def stage_kamakiri() -> bool:
     return kamakiri_step(source=unpack(download=unlock.source), unlock=unlock)
 
 
-def stage_nand_unlock() -> bool:
+def stage_nand_unlock(*, phase: int) -> bool:
     unlock = NAND_UNLOCKS[ARGUMENTS.target.device]
-    return mt8167_step(source=unpack(download=unlock.source), unlock=unlock)
+    return mt8167_step(
+        phase=phase, source=unpack(download=unlock.source), unlock=unlock
+    )
 
 
 def stage_needs(*, current: State, table: dict[State, Stage]) -> list[Need]:

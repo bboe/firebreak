@@ -61,6 +61,8 @@ ECHO_MT8167_V1_0_3 = Unlock(
     plan=(
         StageRamRecovery(kernel=RECOVERY_KERNEL),
         EnsureBootchain(label="expand the boot slots to 64 MiB and repair the BCB"),
+        PowerOff(label="power off to re-enter fastboot with the expanded slots"),
+        StageRamRecovery(kernel=RECOVERY_KERNEL),
         WriteRootAdbSlot(),
         ActivateSlot(),
         PowerOff(),
