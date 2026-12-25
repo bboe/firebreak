@@ -111,7 +111,7 @@ class Scan:
         self.statements(body=tree.body, scope={**function.__globals__, **bound})
 
     def known(self, *, bound: dict[str, object], function: object) -> bool:
-        if function is plan.image_of:
+        if function is plan.image_of or function is unlock.nand_blobs:
             self.found |= set(bound["unlock"].files.values())
         elif function is unlock.fastbrick_payload:
             unlocking = bound["unlock"]

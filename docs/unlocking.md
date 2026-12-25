@@ -4965,9 +4965,10 @@ stops. These two take a route of their own.
 
 The route is the one Devily0204 found in their `echo-mt8167-installer`, which
 holds no Amazon firmware and no proprietary code, so `firebreak` carries it in
-its own right, by permission and with credit, rather than fetching or driving
-that tool. It does not touch the bootrom. From the Echo's own fastboot — the
-LK each one ships, which reports product `OKAYDOEBRITE` or `OKAYCRUMPET` — it
+its own right, by permission and with credit, rather than fetching its release
+or driving that tool. It does not touch the bootrom. From the Echo's own
+fastboot — the LK each one ships, which reports product `OKAYDOEBRITE` or
+`OKAYCRUMPET` — it
 boots an image whose kernel is Amazon's own, taken from an OTA, and whose
 ramdisk is a mini-Linux. A fastboot `download` overruns
 LK's USB state so that LK starts that image in place of a signed one, and the
@@ -5008,11 +5009,19 @@ owes is for `probe` to tell an expanded doebrite in fastboot from a stock one,
 which needs the hardware to measure.
 
 `firebreak` carries this plan as a device and an unlock each, family
-`echo-mt8167`. The only files it fetches are Amazon's own, from the OTAs: the
-recovery kernel, and for crumpet the donor preloader. Each is verified by the
-SHA-256 of the file taken out of the OTA, not of the OTA itself, which Amazon
-does not publish per build. Before it would write, `firebreak` checks what it
-can read: that the Echo is in fastboot, that fastboot names it the Echo the
+`echo-mt8167`. The route's own small inputs are Devily0204's non-Amazon,
+non-proprietary blobs: the bootchain `block4_bootstrap_patch.bin`,
+`firmware_bridge.bin` and `profile.json`, and the root-adb `slot-entry.bin` and
+`manifest.json`. `firebreak` fetches each from a pinned commit of the installer
+repository, pinned by its SHA-256, so a file that changed upstream fails the
+check and never reaches an Echo; they are not vendored, which keeps firebreak's
+BSD-2 tree clear of Devily0204's as-yet-unlabelled licence and of the GPLv2
+BusyBox their release bundles. The firmware it needs is Amazon's own, from the
+OTAs: the recovery kernel, and for crumpet the donor preloader. Each is
+verified by the SHA-256 of the file taken out of the OTA, not of the OTA
+itself, which Amazon does not publish per build. Before it would write,
+`firebreak` checks what it can read: that the Echo is in fastboot, that
+fastboot names it the Echo the
 root is for, that its bootloader is the stock build the root was measured
 against, and that the bootloader is locked.
 
