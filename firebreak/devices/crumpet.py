@@ -26,7 +26,10 @@ FASTBOOT_MODE = (
     " computer sees it in fastboot."
 )
 LK_BUILD = "6f7225e-20230407_002912"
-DONOR_OTA = "9706cd977e5ea2ca8a021c3cadb620ce/update-kindle-crumpet-NS6548_user_3252_0005805749380.bin"
+DONOR_OTA = (
+    "9706cd977e5ea2ca8a021c3cadb620ce/"
+    "update-kindle-crumpet-NS6548_user_3252_0005805749380.bin"
+)
 DONOR_OTA_MD5 = "51fd9be15b07b0dbba8e432e7800ffbb"
 RECOVERY_KERNEL = OtaComponent(
     name="crumpet-recovery-kernel",

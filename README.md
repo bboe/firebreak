@@ -1,9 +1,10 @@
 # firebreak
 
 firebreak unlocks and roots an Echo Dot (2nd Generation), an Echo (2nd
-Generation), an Echo Dot (3rd Generation), an Echo Spot (1st Generation), an
-Echo Show 5 (2nd Generation), an Echo Input or an Echo Link over USB, or
-returns it to stock.
+Generation), an Echo Dot (3rd Generation), an Echo Dot (3rd Generation)
+Refresh, an Echo Dot with Clock (3rd Generation), an Echo Spot (1st
+Generation), an Echo Show 5 (2nd Generation), an Echo Input or an Echo Link
+over USB, or returns it to stock.
 Run it again with another target to move the device. A stopped run picks up
 where it left off.
 
@@ -149,10 +150,11 @@ usage: firebreak [-h] [--credits] [--no-update-check] [--verbose] [--version]
                  COMMAND ...
 
 Change the firmware on an Echo Dot (2nd Generation), an Echo (2nd
-Generation), an Echo Dot (3rd Generation), an Echo Spot (1st Generation), an
-Echo Show 5 (2nd Generation), an Echo Input or an Echo Link over USB: unlock
-it, or return it to stock. It discovers what state the Echo is in and moves it
-toward the target.
+Generation), an Echo Dot (3rd Generation), an Echo Dot (3rd Generation)
+Refresh, an Echo Dot with Clock (3rd Generation), an Echo Spot (1st
+Generation), an Echo Show 5 (2nd Generation), an Echo Input or an Echo Link
+over USB: unlock it, or return it to stock. It discovers what state the Echo
+is in and moves it toward the target.
 
 positional arguments:
   COMMAND            the command to run, one of those listed below
@@ -189,6 +191,13 @@ commands for the Echo Show 5 (2nd Generation):
         be, which keeps the Echo's setup; with --factory-reset, the Echo
         erased.
 
+commands for the Echo Dot (3rd Generation) Refresh:
+  unlock [TARGET], where TARGET is one of:
+    fireos6, the default
+        root adb on the Fire OS 6 this Echo already runs, written into its
+        unused boot slot and left to boot. Its system and its data are
+        untouched, and firebreak writes nothing it has not read back.
+
 commands for the Echo Input:
   stock [BUILD]
       Amazon's Fire OS BUILD, 8888 when left out, which erases the whole
@@ -198,6 +207,13 @@ commands for the Echo Input:
         boot-root.zip's root adb on Fire OS 6 8888, installed over an older
         Fire OS 6 if need be, which keeps the Echo's setup; with
         --factory-reset, Fire OS 6 8888, with the Echo erased.
+
+commands for the Echo Dot with Clock (3rd Generation):
+  unlock [TARGET], where TARGET is one of:
+    fireos6, the default
+        root adb on the Fire OS 6 this Echo already runs, written into its
+        unused boot slot and left to boot. Its system and its data are
+        untouched, and firebreak writes nothing it has not read back.
 
 commands for the Echo Dot (3rd Generation):
   stock [BUILD]

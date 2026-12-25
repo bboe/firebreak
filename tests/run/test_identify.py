@@ -495,7 +495,7 @@ def test_a_short_gesture_names_where_to_short_the_device_it_is_given() -> None:
         identify.short_gesture(device=CROWN)
     )
     assert (
-        "without --device: biscuit, cronos, cupcake, donut, radar"
+        "without --device: biscuit, cronos, crumpet, cupcake, doebrite, donut, radar"
         in identify.short_gesture(device=None)
     )
 

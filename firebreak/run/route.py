@@ -27,6 +27,7 @@ from firebreak.devices import (
     FIREOS5_BUILDS,
     FIREOS5_CHAINS,
     KAMAKIRI_UNLOCKS,
+    NAND_UNLOCKS,
     biscuit,
 )
 from firebreak.mediatek.libusb import ELEVATES
@@ -35,6 +36,7 @@ from firebreak.plugin import FireOs5Magisk, FireOs6, OneSlot
 from firebreak.reach.bootrom_step import bootrom_step
 from firebreak.reach.host import adb_shell, run
 from firebreak.reach.kamakiri_step import authorized, kamakiri_step, why_sudo
+from firebreak.reach.mt8167_step import mt8167_step
 from firebreak.reach.twrp import reboot, restart_into_twrp
 from firebreak.run import screen
 from firebreak.run.emos import stage_emos
@@ -1026,9 +1028,28 @@ def stage_needs(*, current: State, table: dict[State, Stage]) -> list[Need]:
     return needed(start=current, table=table)
 
 
+def nand_stages() -> dict[State, Stage]:
+    unlock = NAND_UNLOCKS[ARGUMENTS.target.device]
+    return {
+        State.STOCK_FASTBOOT: Stage(
+            needs=(unlock.source,),
+            run=stage_nand_unlock,
+            steps=len(unlock.plan),
+            then=ARGUMENTS.target.goal,
+        ),
+    }
+
+
+def stage_nand_unlock() -> bool:
+    unlock = NAND_UNLOCKS[ARGUMENTS.target.device]
+    return mt8167_step(source=unpack(download=unlock.source), unlock=unlock)
+
+
 def stages() -> dict[State, Stage]:
     if ARGUMENTS.target.device in KAMAKIRI_UNLOCKS:
         return kamakiri_stages()
+    if ARGUMENTS.target.device in NAND_UNLOCKS:
+        return nand_stages()
     chain = FIREOS5_CHAINS.get(ARGUMENTS.target.device)
     table = {
         State.EMOS: Stage(needs=(), run=stage_emos, steps=1, then=None),

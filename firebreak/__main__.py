@@ -1,8 +1,9 @@
 """Change the firmware on an Echo Dot (2nd Generation), an Echo (2nd
-Generation), an Echo Dot (3rd Generation), an Echo Spot (1st Generation), an
-Echo Show 5 (2nd Generation), an Echo Input or an Echo Link over USB: unlock
-it, or return it to stock. It discovers what state the Echo is in and moves it
-toward the target.
+Generation), an Echo Dot (3rd Generation), an Echo Dot (3rd Generation)
+Refresh, an Echo Dot with Clock (3rd Generation), an Echo Spot (1st
+Generation), an Echo Show 5 (2nd Generation), an Echo Input or an Echo Link
+over USB: unlock it, or return it to stock. It discovers what state the Echo
+is in and moves it toward the target.
 """
 
 from __future__ import annotations
