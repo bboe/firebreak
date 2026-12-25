@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from firebreak.devices.authors import DEVILY0204
-from firebreak.devices.doebrite import BLOBS
+from firebreak.devices.doebrite import SOURCE
 from firebreak.plugin import (
     ActivateSlot,
     Device,
@@ -54,7 +54,6 @@ ECHO_MT8167_V1_0_3 = Unlock(
     authors=(DEVILY0204,),
     device=CRUMPET,
     family="echo-mt8167",
-    files=BLOBS,
     little_kernel=LK_BUILD,
     plan=(
         StageRamRecovery(kernel=RECOVERY_KERNEL),
@@ -64,6 +63,7 @@ ECHO_MT8167_V1_0_3 = Unlock(
         PowerOff(),
     ),
     requires=frozenset({Feature.NAND}),
+    source=SOURCE,
     version="1.0.3",
 )
 CONFIG = DeviceConfig(

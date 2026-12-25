@@ -69,7 +69,6 @@ from firebreak.run.unlock import (
     amonet_chain,
     amonet_payload,
     amonet_sources,
-    nand_blobs,
     stage_amonet_recovery,
     stage_downgrade,
     stage_fastbrick,
@@ -448,7 +447,7 @@ def nand_stages() -> dict[State, Stage]:
             else ARGUMENTS.target.goal
         )
         table[NAND_FASTBOOTS[index]] = Stage(
-            needs=tuple(unlock.files.values()),
+            needs=(unlock.source,),
             run=functools.partial(stage_nand_unlock, phase=index),
             steps=len(steps),
             then=then,
@@ -1041,8 +1040,9 @@ def stage_kamakiri() -> bool:
 
 def stage_nand_unlock(*, phase: int) -> bool:
     unlock = NAND_UNLOCKS[ARGUMENTS.target.device]
-    nand_blobs(unlock=unlock)
-    return mt8167_step(phase=phase, unlock=unlock)
+    return mt8167_step(
+        phase=phase, source=unpack(download=unlock.source), unlock=unlock
+    )
 
 
 def stage_needs(*, current: State, table: dict[State, Stage]) -> list[Need]:

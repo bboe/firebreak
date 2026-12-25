@@ -1,10 +1,15 @@
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 import pytest
 
 from firebreak.devices import crumpet, doebrite
 from firebreak.reach import mt8167_step
 from firebreak.ui import FatalError
+
+if TYPE_CHECKING:
+    import pathlib
 
 STOCK = {
     "lk_build_desc": "6f7225e-20230406_233331",
@@ -36,27 +41,33 @@ def test_a_device_not_in_fastboot_is_refused(
 
 
 def test_a_doebrite_second_pass_is_also_gated(
-    *, monkeypatch: pytest.MonkeyPatch
+    *, monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path
 ) -> None:
     arm(monkeypatch=monkeypatch, values=STOCK)
     with pytest.raises(FatalError, match="not enabled in this build"):
-        mt8167_step.mt8167_step(phase=1, unlock=doebrite.ECHO_MT8167_V1_0_3)
+        mt8167_step.mt8167_step(
+            phase=1, source=tmp_path, unlock=doebrite.ECHO_MT8167_V1_0_3
+        )
 
 
 def test_a_stock_crumpet_is_recognised_and_credits_devily(
-    *, monkeypatch: pytest.MonkeyPatch
+    *, monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path
 ) -> None:
     arm(monkeypatch=monkeypatch, values=STOCK_CRUMPET)
     with pytest.raises(FatalError, match="Devily0204"):
-        mt8167_step.mt8167_step(phase=0, unlock=crumpet.ECHO_MT8167_V1_0_3)
+        mt8167_step.mt8167_step(
+            phase=0, source=tmp_path, unlock=crumpet.ECHO_MT8167_V1_0_3
+        )
 
 
 def test_a_stock_doebrite_passes_the_gate_but_the_write_is_not_enabled(
-    *, monkeypatch: pytest.MonkeyPatch
+    *, monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path
 ) -> None:
     arm(monkeypatch=monkeypatch, values=STOCK)
     with pytest.raises(FatalError, match="not enabled in this build"):
-        mt8167_step.mt8167_step(phase=0, unlock=doebrite.ECHO_MT8167_V1_0_3)
+        mt8167_step.mt8167_step(
+            phase=0, source=tmp_path, unlock=doebrite.ECHO_MT8167_V1_0_3
+        )
 
 
 def test_an_already_unlocked_device_is_refused(

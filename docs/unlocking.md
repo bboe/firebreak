@@ -5009,21 +5009,25 @@ owes is for `probe` to tell an expanded doebrite in fastboot from a stock one,
 which needs the hardware to measure.
 
 `firebreak` carries this plan as a device and an unlock each, family
-`echo-mt8167`. The route's own small inputs are Devily0204's non-Amazon,
-non-proprietary blobs: the bootchain `block4_bootstrap_patch.bin`,
-`firmware_bridge.bin` and `profile.json`, and the root-adb `slot-entry.bin` and
-`manifest.json`. `firebreak` fetches each from a pinned commit of the installer
-repository, pinned by its SHA-256, so a file that changed upstream fails the
-check and never reaches an Echo; they are not vendored, which keeps firebreak's
-BSD-2 tree clear of Devily0204's as-yet-unlabelled licence and of the GPLv2
-BusyBox their release bundles. The firmware it needs is Amazon's own, from the
-OTAs: the recovery kernel, and for crumpet the donor preloader. Each is
-verified by the SHA-256 of the file taken out of the OTA, not of the OTA
-itself, which Amazon does not publish per build. Before it would write,
-`firebreak` checks what it can read: that the Echo is in fastboot, that
-fastboot names it the Echo the
-root is for, that its bootloader is the stock build the root was measured
-against, and that the bootloader is locked.
+`echo-mt8167`. Its inputs are Devily0204's non-Amazon, non-proprietary ones:
+the prebuilt RAM recovery and its statically-linked ARM BusyBox, and the
+bootchain and root-adb blobs (`block4_bootstrap_patch.bin`,
+`firmware_bridge.bin`, `profile.json`, `slot-entry.bin` and `manifest.json`).
+The recovery and BusyBox are a cross-compiled build, shipped only in
+Devily0204's release, so `firebreak` fetches that one release zip, pinned by
+its SHA-256, and takes each file from it; the zip's hash covers every file
+inside, so a byte that changed upstream fails the check and nothing reaches an
+Echo. The zip is a payload source, not a tool `firebreak` drives. It is not
+vendored, which keeps firebreak's BSD-2 tree clear of Devily0204's
+as-yet-unlabelled licence and of the GPLv2 BusyBox and Apache adbd the release
+bundles, the way firebreak already fetches Magisk rather than carrying it. The
+firmware it needs is Amazon's own, from the OTAs: the recovery kernel, and for
+crumpet the donor preloader, each verified by the SHA-256 of the file taken out
+of the OTA, not of the OTA itself, which Amazon does not publish per build.
+Before it would write, `firebreak` checks what it can read: that the Echo is in
+fastboot, that fastboot names it the Echo the root is for, that its bootloader
+is the stock build the root was measured against, and that the bootloader is
+locked.
 
 #### Why the write is not enabled yet
 

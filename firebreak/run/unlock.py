@@ -166,11 +166,6 @@ def kaeru_chain(*, unlock: Unlock) -> None:
     )
 
 
-def nand_blobs(*, unlock: Unlock) -> None:
-    for download in unlock.files.values():
-        fetch(download=download)
-
-
 def newer_than_known(*, little_kernel: str) -> None:
     device = current_device()
     known = LK_VALUES[device]

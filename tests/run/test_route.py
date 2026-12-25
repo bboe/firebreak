@@ -605,10 +605,9 @@ def test_a_nand_echo_runs_its_unlock_from_its_stock_fastboot(
     second = table[route.State.NAND_BOOTCHAIN]
     assert first.then == route.State.NAND_BOOTCHAIN
     assert second.then == doebrite_target.goal
-    blobs = tuple(doebrite_target.unlock.files.values())
-    assert first.needs == second.needs == blobs
-    assert len(blobs) == 5
-    assert doebrite_target.unlock.source is None
+    source = doebrite_target.unlock.source
+    assert first.needs == second.needs == (source,)
+    assert source.name == "echo-mt8167-installer.zip"
     assert (first.steps, second.steps) == (3, 4)
 
     crumpet_target = TARGETS[CRUMPET]["fireos6"]
@@ -618,18 +617,26 @@ def test_a_nand_echo_runs_its_unlock_from_its_stock_fastboot(
     only = crumpet_table[route.State.STOCK_FASTBOOT]
     assert only.then == crumpet_target.goal
     assert only.steps == 5
+    assert only.needs == (crumpet_target.unlock.source,)
 
     seen: dict[str, object] = {}
 
-    def fake_step(*, phase: int, unlock: object) -> bool:
-        seen["unlock"] = unlock
+    def fake_step(*, phase: int, source: object, unlock: object) -> bool:
         seen["phase"] = phase
+        seen["source"] = source
+        seen["unlock"] = unlock
         return True
 
     monkeypatch.setattr(name="mt8167_step", target=route, value=fake_step)
-    monkeypatch.setattr(name="nand_blobs", target=route, value=lambda **_: None)
+    monkeypatch.setattr(
+        name="unpack", target=route, value=lambda *, download: ("unpacked", download)
+    )
     assert route.stage_nand_unlock(phase=1) is True
-    assert seen == {"phase": 1, "unlock": crumpet_target.unlock}
+    assert seen == {
+        "phase": 1,
+        "source": ("unpacked", crumpet_target.unlock.source),
+        "unlock": crumpet_target.unlock,
+    }
 
 
 def test_a_preloader_is_waited_through_and_keeps_the_markers(
@@ -1925,21 +1932,6 @@ def test_fastboot_counts_the_steps_the_route_takes(
     assert {
         start: route.remaining(start=start, table=table) for start in starts
     } == starts
-
-
-def test_nand_blobs_fetches_every_pinned_file(
-    *, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    fetched: list[object] = []
-    monkeypatch.setattr(
-        name="fetch",
-        target=unlock,
-        value=lambda *, download: fetched.append(download),
-    )
-    target = TARGETS[DOEBRITE]["fireos6"]
-    unlock.nand_blobs(unlock=target.unlock)
-    assert fetched == list(target.unlock.files.values())
-    assert len(fetched) == 5
 
 
 def test_stock_that_does_not_start_after_the_restore_stops_the_run(
