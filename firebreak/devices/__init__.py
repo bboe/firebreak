@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from firebreak.devices.biscuit import BISCUIT
 from firebreak.devices.crown import CROWN
+from firebreak.devices.crumpet import CRUMPET
+from firebreak.devices.doebrite import DOEBRITE
 from firebreak.devices.donut import DONUT
 from firebreak.devices.radar import RADAR
 from firebreak.devices.registry import (
@@ -18,6 +20,7 @@ from firebreak.devices.registry import (
     KAMAKIRI_UNLOCKS,
     LITTLE_KERNEL_DESCRIPTION,
     LK_VALUES,
+    NAND_UNLOCKS,
     TARGETS,
 )
 
@@ -28,9 +31,11 @@ __all__ = [
     "BUILDS",
     "BY_NAME",
     "CROWN",
+    "CRUMPET",
     "DEFAULTS",
     "DEFAULT_BUILDS",
     "DEVICES",
+    "DOEBRITE",
     "DONUT",
     "FASTBRICKS",
     "FIREOS5_BUILDS",
@@ -38,6 +43,7 @@ __all__ = [
     "KAMAKIRI_UNLOCKS",
     "LITTLE_KERNEL_DESCRIPTION",
     "LK_VALUES",
+    "NAND_UNLOCKS",
     "RADAR",
     "TARGETS",
 ]

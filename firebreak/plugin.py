@@ -69,6 +69,7 @@ class DeviceConfig:
     fireos5_chain: FireOs5Chain | None = None
     kamakiri_unlock: Unlock | None = None
     lk_values: frozenset[str] = frozenset()
+    nand_unlock: Unlock | None = None
     targets: tuple[Target, ...] = ()
 
 
@@ -82,6 +83,7 @@ class FastbootFlash:
 class Feature(enum.Enum):
     AB_SLOTS = "ab-slots"
     BOOT0 = "boot0"
+    NAND = "nand"
     RPMB = "rpmb"
     SCREEN = "screen"
 
@@ -145,6 +147,11 @@ class OneSlot:
 
 
 @dataclasses.dataclass(frozen=True)
+class RootInPlace:
+    build: str | None = None
+
+
+@dataclasses.dataclass(frozen=True)
 class PayloadCommand:
     command: int
     label: str
@@ -172,7 +179,7 @@ class ResetBcb:
 class Target:
     device: Device
     goal: enum.Enum
-    installs: FireOs5Magisk | FireOs6 | OneSlot
+    installs: FireOs5Magisk | FireOs6 | OneSlot | RootInPlace
     name: str
     summary: str
     unlock: Unlock | None
@@ -216,14 +223,56 @@ class ZeroRpmb:
     label: str = "zero the RPMB"
 
 
+@dataclasses.dataclass(frozen=True)
+class OtaComponent:
+    name: str
+    ota_md5: str
+    ota_path: str
+    sha256: str
+    size: int
+
+
+@dataclasses.dataclass(frozen=True)
+class StageRamRecovery:
+    kernel: OtaComponent
+    label: str = "start the RAM recovery"
+
+
+@dataclasses.dataclass(frozen=True)
+class EnsureBootchain:
+    label: str = "install the bootchain"
+
+
+@dataclasses.dataclass(frozen=True)
+class WriteRootAdbSlot:
+    block_ota: bool = True
+    usb_only: bool = False
+    label: str = "write root adb into the inactive boot slot"
+
+
+@dataclasses.dataclass(frozen=True)
+class ActivateSlot:
+    label: str = "activate the patched slot"
+
+
+@dataclasses.dataclass(frozen=True)
+class PowerOff:
+    label: str = "power off"
+
+
 type Step = (
-    ClearBoot0Header
+    ActivateSlot
+    | ClearBoot0Header
+    | EnsureBootchain
     | FastbootFlash
     | ForceFastboot
     | PayloadCommand
+    | PowerOff
     | Reboot
     | Repartition
     | ResetBcb
+    | StageRamRecovery
+    | WriteRootAdbSlot
     | Write
     | ZeroRpmb
 )

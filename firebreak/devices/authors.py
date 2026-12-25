@@ -12,6 +12,11 @@ BENGRIS32 = Author(
     support=("https://paypal.me/bengris32",),
     support_text="To donate to Ben:",
 )
+DEVILY0204 = Author(
+    home="https://github.com/Devily0204",
+    name="Devily (Devily0204)",
+    short_name="Devily",
+)
 RORTIZ2 = Author(
     home="https://github.com/R0rt1z2",
     name="Roger Ortiz (Rortiz2)",

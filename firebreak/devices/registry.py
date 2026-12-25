@@ -7,7 +7,9 @@ from firebreak.devices import (
     biscuit,
     cronos,
     crown,
+    crumpet,
     cupcake,
+    doebrite,
     donut,
     radar,
     rook,
@@ -24,7 +26,9 @@ SUPPORTED = (
     biscuit.CONFIG,
     cronos.CONFIG,
     crown.CONFIG,
+    crumpet.CONFIG,
     cupcake.CONFIG,
+    doebrite.CONFIG,
     donut.CONFIG,
     radar.CONFIG,
     rook.CONFIG,
@@ -72,6 +76,11 @@ KAMAKIRI_UNLOCKS: dict[Device, Unlock] = {
 }
 LK_VALUES: dict[Device, frozenset[str]] = {
     config.device: config.lk_values for config in SUPPORTED
+}
+NAND_UNLOCKS: dict[Device, Unlock] = {
+    config.device: config.nand_unlock
+    for config in SUPPORTED
+    if config.nand_unlock is not None
 }
 TARGETS: dict[Device, dict[str, Target]] = {
     config.device: {target.name: target for target in config.targets}
