@@ -605,7 +605,8 @@ def test_a_nand_echo_runs_its_unlock_from_its_stock_fastboot(
     second = table[route.State.NAND_BOOTCHAIN]
     assert first.then == route.State.NAND_BOOTCHAIN
     assert second.then == doebrite_target.goal
-    assert first.needs == second.needs == (doebrite_target.unlock.source,)
+    assert first.needs == second.needs == ()
+    assert doebrite_target.unlock.source is None
     assert (first.steps, second.steps) == (3, 4)
 
     crumpet_target = TARGETS[CRUMPET]["fireos6"]
@@ -618,22 +619,14 @@ def test_a_nand_echo_runs_its_unlock_from_its_stock_fastboot(
 
     seen: dict[str, object] = {}
 
-    def fake_step(*, phase: int, source: object, unlock: object) -> bool:
-        seen["source"] = source
+    def fake_step(*, phase: int, unlock: object) -> bool:
         seen["unlock"] = unlock
         seen["phase"] = phase
         return True
 
-    monkeypatch.setattr(
-        name="unpack", target=route, value=lambda *, download: ("unpacked", download)
-    )
     monkeypatch.setattr(name="mt8167_step", target=route, value=fake_step)
     assert route.stage_nand_unlock(phase=1) is True
-    assert seen == {
-        "phase": 1,
-        "source": ("unpacked", crumpet_target.unlock.source),
-        "unlock": crumpet_target.unlock,
-    }
+    assert seen == {"phase": 1, "unlock": crumpet_target.unlock}
 
 
 def test_a_preloader_is_waited_through_and_keeps_the_markers(

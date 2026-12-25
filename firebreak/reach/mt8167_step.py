@@ -8,8 +8,6 @@ from firebreak.reach.host import getvar, in_fastboot
 from firebreak.ui import FatalError, again, say, title
 
 if TYPE_CHECKING:
-    import pathlib
-
     from firebreak.plugin import Unlock
 
 FASTBOOT_PRODUCTS = {"crumpet": "OKAYCRUMPET", "doebrite": "OKAYDOEBRITE"}
@@ -50,7 +48,7 @@ def gate(*, unlock: Unlock) -> None:
         )
 
 
-def mt8167_step(*, phase: int, source: pathlib.Path, unlock: Unlock) -> bool:
+def mt8167_step(*, phase: int, unlock: Unlock) -> bool:
     gate(unlock=unlock)
     passes = unlock.passes
     steps = ", ".join(step.label for step in passes[phase])
@@ -60,21 +58,19 @@ def mt8167_step(*, phase: int, source: pathlib.Path, unlock: Unlock) -> bool:
         f" {unlock.name}{note}: {steps}."
     )
     raise FatalError(
-        message=not_enabled(source=source, unlock=unlock),
+        message=not_enabled(unlock=unlock),
     )
 
 
-def not_enabled(*, source: pathlib.Path, unlock: Unlock) -> str:
+def not_enabled(*, unlock: Unlock) -> str:
     return (
-        f"rooting the {unlock.device.title} drives Devily0204's"
-        " echo-mt8167-installer: it starts a RAM recovery over fastboot, attaches"
-        " the raw NAND, and writes the unused boot slot. firebreak carries the"
-        f" plan and its checks ({source.name} is unpacked and verified), but the"
-        " on-device write is not enabled in this build: it has not been proven on"
-        " hardware, and a locked MT8167 NAND Echo has no bootrom or recovery slot"
-        " to fall back on if a write goes wrong. Until a supervised run on a"
-        " physical Echo confirms it, firebreak writes nothing. Devily0204's tool"
-        " does the install today; credit to them for the route."
+        f"rooting the {unlock.device.title} starts a RAM recovery over fastboot,"
+        " attaches the raw NAND, and writes the unused boot slot, the route"
+        " Devily0204 found and firebreak carries in its own right (credit to them"
+        " for it). The on-device write is not enabled in this build: it has not"
+        " been proven on hardware, and a locked MT8167 NAND Echo has no bootrom or"
+        " recovery slot to fall back on if a write goes wrong. Until a supervised"
+        " run on a physical Echo confirms it, firebreak writes nothing."
     )
 
 

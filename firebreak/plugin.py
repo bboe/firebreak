@@ -221,7 +221,6 @@ class Unlock:
     family: str
     plan: tuple[Step, ...]
     requires: frozenset[Feature]
-    source: Download
     version: str
     authors: tuple[Author, ...] = ()
     fastbricks: dict[str, str] = dataclasses.field(default_factory=dict)
@@ -229,6 +228,7 @@ class Unlock:
     layout: Layout | None = None
     little_kernel: str = ""
     payloads: dict[str, Download] = dataclasses.field(default_factory=dict)
+    source: Download | None = None
 
     @property
     def name(self) -> str:

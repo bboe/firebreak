@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-from firebreak.cache import Download
 from firebreak.devices.authors import DEVILY0204
 from firebreak.plugin import (
     ActivateSlot,
@@ -45,14 +44,6 @@ RECOVERY_KERNEL = OtaComponent(
     sha256="9feec449569221dd7830ecc4b60b7bd0024730a1e29aac5f2405b6136a3ca9ef",
     size=6184759,
 )
-SOURCE = Download(
-    directory="echo-mt8167-installer-v1.0.3",
-    name="echo-mt8167-installer.zip",
-    root="",
-    sha256="b2db66150f107bfcbbd8d3f60871a516fb8a10c233f959eeb6a2b59cd798d39b",
-    size=5322457,
-    url="https://github.com/Devily0204/echo-mt8167-installer/releases/download/v1.0.3/echo-mt8167-installer.zip",
-)
 ECHO_MT8167_V1_0_3 = Unlock(
     authors=(DEVILY0204,),
     device=DOEBRITE,
@@ -68,7 +59,6 @@ ECHO_MT8167_V1_0_3 = Unlock(
         PowerOff(),
     ),
     requires=frozenset({Feature.NAND}),
-    source=SOURCE,
     version="1.0.3",
 )
 CONFIG = DeviceConfig(

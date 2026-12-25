@@ -4963,11 +4963,13 @@ eMMC these two do not have, so neither route roots them: `firebreak`'s
 kamakiri step already tells a crumpet from a donut by its empty IDME read and
 stops. These two take a route of their own.
 
-The route is Devily0204's `echo-mt8167-installer`, used by permission and with
-credit. It does not touch the bootrom. From the Echo's own fastboot — the LK
-each one ships, which reports product `OKAYDOEBRITE` or `OKAYCRUMPET` — it
-downloads a boot image whose kernel is Amazon's own, taken from an OTA, and
-whose ramdisk is a mini-Linux the kit builds. A fastboot `download` overruns
+The route is the one Devily0204 found in their `echo-mt8167-installer`, which
+holds no Amazon firmware and no proprietary code, so `firebreak` carries it in
+its own right, by permission and with credit, rather than fetching or driving
+that tool. It does not touch the bootrom. From the Echo's own fastboot — the
+LK each one ships, which reports product `OKAYDOEBRITE` or `OKAYCRUMPET` — it
+boots an image whose kernel is Amazon's own, taken from an OTA, and whose
+ramdisk is a mini-Linux. A fastboot `download` overruns
 LK's USB state so that LK starts that image in place of a signed one, and the
 mini-Linux comes up with root adb over USB. It attaches the raw NAND over UBI,
 writes the Echo's unused boot slot with a copy of the Fire OS already on it,
@@ -5006,13 +5008,13 @@ owes is for `probe` to tell an expanded doebrite in fastboot from a stock one,
 which needs the hardware to measure.
 
 `firebreak` carries this plan as a device and an unlock each, family
-`echo-mt8167`, sourced from Devily0204's release and pinned by its SHA-256. It
-checks what it can read before it would write: that the Echo is in fastboot,
-that fastboot names it the Echo the root is for, that its bootloader is the
-stock build the root was measured against, and that the bootloader is locked.
-The Amazon kernel and the donor preloader are verified by the SHA-256 of the
-file taken out of the OTA, not of the OTA itself, which Amazon does not publish
-per build.
+`echo-mt8167`. The only files it fetches are Amazon's own, from the OTAs: the
+recovery kernel, and for crumpet the donor preloader. Each is verified by the
+SHA-256 of the file taken out of the OTA, not of the OTA itself, which Amazon
+does not publish per build. Before it would write, `firebreak` checks what it
+can read: that the Echo is in fastboot, that fastboot names it the Echo the
+root is for, that its bootloader is the stock build the root was measured
+against, and that the bootloader is locked.
 
 #### Why the write is not enabled yet
 
@@ -5021,8 +5023,7 @@ a write to its preloader, its TEE or its boot slot goes wrong, there is nothing
 to start it from and no way back: the only insurance is the kit's own pre-write
 snapshot and rollback, which run on the Echo itself. Nothing in `firebreak` has
 been proven on one of these Echoes. So the on-device write is not enabled in
-this build. `firebreak` reaches the Echo, confirms it, unpacks and verifies the
-kit, and then stops and says that Devily0204's tool does the install today. The
-write is enabled only after a supervised run on a physical Echo, its backup
-taken and its power kept on, confirms the route end to end. Until then
-`firebreak` writes nothing to either Echo.
+this build. `firebreak` reaches the Echo, confirms it, and then stops short of
+the write. The write is enabled only after a supervised run on a physical Echo,
+its backup taken and its power kept on, confirms the route end to end. Until
+then `firebreak` writes nothing to either Echo.

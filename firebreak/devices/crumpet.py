@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 from firebreak.devices.authors import DEVILY0204
-from firebreak.devices.doebrite import SOURCE
 from firebreak.plugin import (
     ActivateSlot,
     Device,
@@ -63,7 +62,6 @@ ECHO_MT8167_V1_0_3 = Unlock(
         PowerOff(),
     ),
     requires=frozenset({Feature.NAND}),
-    source=SOURCE,
     version="1.0.3",
 )
 CONFIG = DeviceConfig(

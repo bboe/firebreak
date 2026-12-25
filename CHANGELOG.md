@@ -8,10 +8,11 @@ This project adheres to [Semantic Versioning](https://semver.org).
 
 - The Echo Dot with Clock (3rd Generation), doebrite, and the Echo Dot (3rd
   Generation) Refresh, crumpet, the two MT8167 raw-NAND Echoes, with the
-  echo-mt8167 v1.0.3 unlock by [Devily0204](https://github.com/Devily0204),
-  used by permission and with credit. `unlock` roots the Fire OS already on
-  the Echo in place, over fastboot through a RAM recovery, writing root adb
-  into the unused boot slot; the system and the data are untouched. doebrite's
+  echo-mt8167 unlock: the route [Devily0204](https://github.com/Devily0204)
+  found, carried in firebreak in its own right, by permission and with credit.
+  `unlock` roots the Fire OS already on the Echo in place, over fastboot
+  through a RAM recovery, writing root adb into the unused boot slot; the
+  system and the data are untouched. doebrite's
   from-stock route runs in two passes with a power-cycle between, to expand its
   boot slots before the write, where crumpet's runs in one. Their
   bootrom answers as a donut's does, so a run that meets one with no
