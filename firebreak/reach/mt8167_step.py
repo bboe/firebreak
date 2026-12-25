@@ -15,6 +15,12 @@ if TYPE_CHECKING:
 FASTBOOT_PRODUCTS = {"crumpet": "OKAYCRUMPET", "doebrite": "OKAYDOEBRITE"}
 
 
+def fastboot_value(*, name: str) -> str:
+    with contextlib.suppress(OSError, subprocess.TimeoutExpired):
+        return getvar(name=name)
+    return ""
+
+
 def gate(*, unlock: Unlock) -> None:
     if not in_fastboot():
         raise FatalError(
@@ -42,12 +48,6 @@ def gate(*, unlock: Unlock) -> None:
             message=f"the {title()} does not report a locked bootloader, so this is"
             f" not a stock Echo this root expects. {unwritten()} Unplug it."
         )
-
-
-def fastboot_value(*, name: str) -> str:
-    with contextlib.suppress(OSError, subprocess.TimeoutExpired):
-        return getvar(name=name)
-    return ""
 
 
 def mt8167_step(*, source: pathlib.Path, unlock: Unlock) -> bool:

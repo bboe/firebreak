@@ -19,38 +19,16 @@ from firebreak.plugin import (
 from firebreak.states import State
 from firebreak.targets import FIREOS6
 
-FASTBOOT_MODE = (
-    "Unplug the Echo Dot's power adapter, with the soldered USB cable already"
-    " connected to the computer. Press and hold the action button, the dot on"
-    " top, and keep holding while you plug the power adapter back in, until the"
-    " computer sees it in fastboot."
-)
-LK_BUILD = "6f7225e-20230407_002912"
 DONOR_OTA = (
     "9706cd977e5ea2ca8a021c3cadb620ce/"
     "update-kindle-crumpet-NS6548_user_3252_0005805749380.bin"
 )
 DONOR_OTA_MD5 = "51fd9be15b07b0dbba8e432e7800ffbb"
-RECOVERY_KERNEL = OtaComponent(
-    name="crumpet-recovery-kernel",
-    ota_md5=DONOR_OTA_MD5,
-    ota_path=DONOR_OTA,
-    sha256="bb94b3db6164b1154a4be2ac1576850df2a27f7e4938ad4a9608207a5b540179",
-    size=6607975,
-)
-DONOR_PRELOADER = OtaComponent(
-    name="crumpet-donor-preloader",
-    ota_md5=DONOR_OTA_MD5,
-    ota_path=DONOR_OTA,
-    sha256="a5b30bff5dc20e7f426e45197b77f175a6d986ecb9329c6e96767b21a04cd2a5",
-    size=184320,
-)
-DONOR_ATF = OtaComponent(
-    name="crumpet-donor-atf",
-    ota_md5=DONOR_OTA_MD5,
-    ota_path=DONOR_OTA,
-    sha256="7a67d27a1daf5738d0ebeae3c2b9eb9646381f65936b13af8cbeb2f8ff0cd039",
-    size=59392,
+FASTBOOT_MODE = (
+    "Unplug the Echo Dot's power adapter, with the soldered USB cable already"
+    " connected to the computer. Press and hold the action button, the dot on"
+    " top, and keep holding while you plug the power adapter back in, until the"
+    " computer sees it in fastboot."
 )
 CRUMPET = Device(
     fastboot_mode=FASTBOOT_MODE,
@@ -63,6 +41,14 @@ CRUMPET = Device(
     product="OKAYCRUMPET",
     thread="https://github.com/Devily0204/echo-mt8167-installer",
     title="Echo Dot (3rd Generation) Refresh",
+)
+LK_BUILD = "6f7225e-20230407_002912"
+RECOVERY_KERNEL = OtaComponent(
+    name="crumpet-recovery-kernel",
+    ota_md5=DONOR_OTA_MD5,
+    ota_path=DONOR_OTA,
+    sha256="bb94b3db6164b1154a4be2ac1576850df2a27f7e4938ad4a9608207a5b540179",
+    size=6607975,
 )
 ECHO_MT8167_V1_0_3 = Unlock(
     authors=(DEVILY0204,),

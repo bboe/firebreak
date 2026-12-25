@@ -25,6 +25,18 @@ FASTBOOT_MODE = (
     " top, and keep holding while you plug the power adapter back in, until the"
     " computer sees it in fastboot."
 )
+DOEBRITE = Device(
+    fastboot_mode=FASTBOOT_MODE,
+    features=frozenset({Feature.NAND, Feature.SCREEN}),
+    full_restore=False,
+    hardware_code=0x8167,
+    hides_updater=False,
+    models=frozenset({"AEODB"}),
+    name="doebrite",
+    product="OKAYDOEBRITE",
+    thread="https://github.com/Devily0204/echo-mt8167-installer",
+    title="Echo Dot with Clock (3rd Generation)",
+)
 LK_BUILD = "6f7225e-20230406_233331"
 RECOVERY_KERNEL = OtaComponent(
     name="doebrite-recovery-kernel",
@@ -40,18 +52,6 @@ SOURCE = Download(
     sha256="b2db66150f107bfcbbd8d3f60871a516fb8a10c233f959eeb6a2b59cd798d39b",
     size=5322457,
     url="https://github.com/Devily0204/echo-mt8167-installer/releases/download/v1.0.3/echo-mt8167-installer.zip",
-)
-DOEBRITE = Device(
-    fastboot_mode=FASTBOOT_MODE,
-    features=frozenset({Feature.NAND, Feature.SCREEN}),
-    full_restore=False,
-    hardware_code=0x8167,
-    hides_updater=False,
-    models=frozenset({"AEODB"}),
-    name="doebrite",
-    product="OKAYDOEBRITE",
-    thread="https://github.com/Devily0204/echo-mt8167-installer",
-    title="Echo Dot with Clock (3rd Generation)",
 )
 ECHO_MT8167_V1_0_3 = Unlock(
     authors=(DEVILY0204,),

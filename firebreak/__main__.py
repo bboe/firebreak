@@ -113,6 +113,11 @@ a preloader exploit.
   https://paypal.me/bengris32
   https://github.com/R0rt1z2/kamakiri/tree/mt8516-cupcake
   https://xdaforums.com/t/unlock-root-twrp-unbrick-amazon-echo-input-2018-cupcake.4797603/
+Devily0204 wrote echo-mt8167-installer, the fastboot root for the Echo Dot
+with Clock (3rd Generation) and the Echo Dot (3rd Generation) Refresh, the two
+MT8167 raw-NAND Echoes. firebreak follows its route by permission, with credit.
+  https://github.com/Devily0204
+  https://github.com/Devily0204/echo-mt8167-installer
 Josh Lukens (apnar) maintains firebreak's support for the Echo Link.
   https://github.com/apnar
 AntiEngineer helped find the pins and bring up UART on a Dot.

@@ -402,6 +402,11 @@ firebreak automates work that other people did first.
   [its source](https://github.com/R0rt1z2/kamakiri/tree/mt8516-cupcake). He
   also helped Rortiz2 with amonet-koboreru, a preloader exploit.
   [Donate to Ben](https://paypal.me/bengris32).
+- [Devily0204](https://github.com/Devily0204) wrote
+  [echo-mt8167-installer](https://github.com/Devily0204/echo-mt8167-installer),
+  the fastboot root for the Echo Dot with Clock (3rd Generation) and the Echo
+  Dot (3rd Generation) Refresh, the two MT8167 raw-NAND Echoes. firebreak
+  follows its route by permission, with credit.
 - [Josh Lukens (apnar)](https://github.com/apnar) maintains firebreak's
   support for the Echo Link.
 - AntiEngineer helped find the pins and bring up UART on a Dot.

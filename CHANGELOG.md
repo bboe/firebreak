@@ -2,6 +2,23 @@
 
 This project adheres to [Semantic Versioning](https://semver.org).
 
+## Unreleased
+
+### Added
+
+- The Echo Dot with Clock (3rd Generation), doebrite, and the Echo Dot (3rd
+  Generation) Refresh, crumpet, the two MT8167 raw-NAND Echoes, with the
+  echo-mt8167 v1.0.3 unlock by [Devily0204](https://github.com/Devily0204),
+  used by permission and with credit. `unlock` roots the Fire OS already on
+  the Echo in place, over fastboot through a RAM recovery, writing root adb
+  into the unused boot slot; the system and the data are untouched. Their
+  bootrom answers as a donut's does, so a run that meets one with no
+  `--device` asks which Echo it is. The on-device write is not enabled yet: a
+  locked NAND Echo has no bootrom or recovery slot to fall back on, nothing
+  here has been proven on one, so `firebreak` reaches and verifies the Echo
+  and then stops short of the write. See
+  [docs/unlocking.md](docs/unlocking.md#each-device).
+
 ## 1.14.1 - 2026-12-20
 
 ### Fixed

@@ -17,6 +17,11 @@ BOOT0 = "boot0"
 
 
 @dataclasses.dataclass(frozen=True)
+class ActivateSlot:
+    label: str = "activate the patched slot"
+
+
+@dataclasses.dataclass(frozen=True)
 class Author:
     home: str
     name: str
@@ -71,6 +76,11 @@ class DeviceConfig:
     lk_values: frozenset[str] = frozenset()
     nand_unlock: Unlock | None = None
     targets: tuple[Target, ...] = ()
+
+
+@dataclasses.dataclass(frozen=True)
+class EnsureBootchain:
+    label: str = "install the bootchain"
 
 
 @dataclasses.dataclass(frozen=True)
@@ -147,8 +157,12 @@ class OneSlot:
 
 
 @dataclasses.dataclass(frozen=True)
-class RootInPlace:
-    build: str | None = None
+class OtaComponent:
+    name: str
+    ota_md5: str
+    ota_path: str
+    sha256: str
+    size: int
 
 
 @dataclasses.dataclass(frozen=True)
@@ -156,6 +170,11 @@ class PayloadCommand:
     command: int
     label: str
     settle: float = 0.0
+
+
+@dataclasses.dataclass(frozen=True)
+class PowerOff:
+    label: str = "power off"
 
 
 @dataclasses.dataclass(frozen=True)
@@ -173,6 +192,17 @@ class Repartition:
 class ResetBcb:
     target: str
     label: str = "reset the bootloader control block"
+
+
+@dataclasses.dataclass(frozen=True)
+class RootInPlace:
+    build: str | None = None
+
+
+@dataclasses.dataclass(frozen=True)
+class StageRamRecovery:
+    kernel: OtaComponent
+    label: str = "start the RAM recovery"
 
 
 @dataclasses.dataclass(frozen=True)
@@ -218,32 +248,6 @@ class Write:
 
 
 @dataclasses.dataclass(frozen=True)
-class ZeroRpmb:
-    expect: bytes
-    label: str = "zero the RPMB"
-
-
-@dataclasses.dataclass(frozen=True)
-class OtaComponent:
-    name: str
-    ota_md5: str
-    ota_path: str
-    sha256: str
-    size: int
-
-
-@dataclasses.dataclass(frozen=True)
-class StageRamRecovery:
-    kernel: OtaComponent
-    label: str = "start the RAM recovery"
-
-
-@dataclasses.dataclass(frozen=True)
-class EnsureBootchain:
-    label: str = "install the bootchain"
-
-
-@dataclasses.dataclass(frozen=True)
 class WriteRootAdbSlot:
     block_ota: bool = True
     usb_only: bool = False
@@ -251,13 +255,9 @@ class WriteRootAdbSlot:
 
 
 @dataclasses.dataclass(frozen=True)
-class ActivateSlot:
-    label: str = "activate the patched slot"
-
-
-@dataclasses.dataclass(frozen=True)
-class PowerOff:
-    label: str = "power off"
+class ZeroRpmb:
+    expect: bytes
+    label: str = "zero the RPMB"
 
 
 type Step = (

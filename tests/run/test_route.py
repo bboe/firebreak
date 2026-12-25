@@ -8,7 +8,7 @@ import pytest
 
 from firebreak import cache
 from firebreak.commands import stock
-from firebreak.devices import BISCUIT, DONUT, RADAR, TARGETS, biscuit, radar
+from firebreak.devices import BISCUIT, DOEBRITE, DONUT, RADAR, TARGETS, biscuit, radar
 from firebreak.devices.biscuit import BUILDS
 from firebreak.devices.cupcake import CUPCAKE
 from firebreak.devices.rook import ROOK
@@ -583,6 +583,34 @@ def test_a_kamakiri_route_runs_the_stage_its_target_asks_for_from_twrp(
     table = route.stages()
     assert table[route.State.UNLOCKED_TWRP].run.__name__ == run
     assert table[route.State.BOOTROM].run.__name__ == "stage_kamakiri"
+
+
+def test_a_nand_echo_runs_its_unlock_from_its_stock_fastboot(
+    *, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    target = TARGETS[DOEBRITE]["fireos6"]
+    monkeypatch.setattr(name="target", target=route.ARGUMENTS, value=target)
+    table = route.stages()
+    assert set(table) == {route.State.STOCK_FASTBOOT}
+    stage = table[route.State.STOCK_FASTBOOT]
+    assert stage.then == target.goal
+    assert stage.needs == (target.unlock.source,)
+    seen: dict[str, object] = {}
+
+    def fake_step(*, source: object, unlock: object) -> bool:
+        seen["source"] = source
+        seen["unlock"] = unlock
+        return True
+
+    monkeypatch.setattr(
+        name="unpack", target=route, value=lambda *, download: ("unpacked", download)
+    )
+    monkeypatch.setattr(name="mt8167_step", target=route, value=fake_step)
+    assert route.stage_nand_unlock() is True
+    assert seen == {
+        "source": ("unpacked", target.unlock.source),
+        "unlock": target.unlock,
+    }
 
 
 def test_a_preloader_is_waited_through_and_keeps_the_markers(

@@ -4952,3 +4952,55 @@ the Spot's restore, below.
   `magiskpolicy` fails, and only for a policy whose md5 matches one of them,
   so the route installs the shared zip on a Link too. On 2026-12-20 it rooted
   5411 on a Link in 9 s, twice.
+
+### Echo Dot with Clock (3rd Generation), and Echo Dot (3rd Generation) Refresh
+
+doebrite, the Echo Dot with Clock, model AEODB, and crumpet, the Echo Dot (3rd
+Generation) Refresh, model AEOCP, are the two MT8167 Echoes that keep their
+firmware on raw NAND rather than on an eMMC. Their bootrom answers as a
+donut's does, with hardware code `0x8167`, but amonet and kamakiri reach an
+eMMC these two do not have, so neither route roots them: `firebreak`'s
+kamakiri step already tells a crumpet from a donut by its empty IDME read and
+stops. These two take a route of their own.
+
+The route is Devily0204's `echo-mt8167-installer`, used by permission and with
+credit. It does not touch the bootrom. From the Echo's own fastboot — the LK
+each one ships, which reports product `OKAYDOEBRITE` or `OKAYCRUMPET` — it
+downloads a boot image whose kernel is Amazon's own, taken from an OTA, and
+whose ramdisk is a mini-Linux the kit builds. A fastboot `download` overruns
+LK's USB state so that LK starts that image in place of a signed one, and the
+mini-Linux comes up with root adb over USB. It attaches the raw NAND over UBI,
+writes the Echo's unused boot slot with a copy of the Fire OS already on it,
+patched for root adb and with Amazon's updater disabled, activates that slot
+through the boot control block, and powers the Echo off. The system and the
+data are not rewritten; only the one boot slot is.
+
+The two differ below that. crumpet writes a donor preloader and patched TEE1
+blocks, taken from an older Fire OS OTA, as its bootchain. doebrite needs no
+donor: it expands its boot slots to 64 MiB and repairs the boot control block,
+then wraps each boot image in a chain that re-uses the Echo's own signed LK
+region, so the locked bootloader starts it. doebrite has a clock face; the kit
+does not drive it, so `firebreak` would show no progress on it, where it shows
+a run's progress on the Echo Spot's screen.
+
+`firebreak` carries this plan as a device and an unlock each, family
+`echo-mt8167`, sourced from Devily0204's release and pinned by its SHA-256. It
+checks what it can read before it would write: that the Echo is in fastboot,
+that fastboot names it the Echo the root is for, that its bootloader is the
+stock build the root was measured against, and that the bootloader is locked.
+The Amazon kernel and the donor preloader are verified by the SHA-256 of the
+file taken out of the OTA, not of the OTA itself, which Amazon does not publish
+per build.
+
+#### Why the write is not enabled yet
+
+A locked MT8167 NAND Echo has no bootrom download mode and no recovery slot. If
+a write to its preloader, its TEE or its boot slot goes wrong, there is nothing
+to start it from and no way back: the only insurance is the kit's own pre-write
+snapshot and rollback, which run on the Echo itself. Nothing in `firebreak` has
+been proven on one of these Echoes. So the on-device write is not enabled in
+this build. `firebreak` reaches the Echo, confirms it, unpacks and verifies the
+kit, and then stops and says that Devily0204's tool does the install today. The
+write is enabled only after a supervised run on a physical Echo, its backup
+taken and its power kept on, confirms the route end to end. Until then
+`firebreak` writes nothing to either Echo.

@@ -435,6 +435,18 @@ def marked_prop(*, name: str) -> str | None:
     return "\n".join(said[:-1]).strip()
 
 
+def nand_stages() -> dict[State, Stage]:
+    unlock = NAND_UNLOCKS[ARGUMENTS.target.device]
+    return {
+        State.STOCK_FASTBOOT: Stage(
+            needs=(unlock.source,),
+            run=stage_nand_unlock,
+            steps=len(unlock.plan),
+            then=ARGUMENTS.target.goal,
+        ),
+    }
+
+
 def needed(*, start: State, table: dict[State, Stage]) -> list[Need]:
     passing, _ = walked(start=start, table=table)
     return list(dict.fromkeys(need for stage in passing for need in stage.needs))
@@ -1018,6 +1030,11 @@ def stage_kamakiri() -> bool:
     return kamakiri_step(source=unpack(download=unlock.source), unlock=unlock)
 
 
+def stage_nand_unlock() -> bool:
+    unlock = NAND_UNLOCKS[ARGUMENTS.target.device]
+    return mt8167_step(source=unpack(download=unlock.source), unlock=unlock)
+
+
 def stage_needs(*, current: State, table: dict[State, Stage]) -> list[Need]:
     if (
         ARGUMENTS.target.device in KAMAKIRI_UNLOCKS
@@ -1026,23 +1043,6 @@ def stage_needs(*, current: State, table: dict[State, Stage]) -> list[Need]:
     ):
         return list(table[current].needs)
     return needed(start=current, table=table)
-
-
-def nand_stages() -> dict[State, Stage]:
-    unlock = NAND_UNLOCKS[ARGUMENTS.target.device]
-    return {
-        State.STOCK_FASTBOOT: Stage(
-            needs=(unlock.source,),
-            run=stage_nand_unlock,
-            steps=len(unlock.plan),
-            then=ARGUMENTS.target.goal,
-        ),
-    }
-
-
-def stage_nand_unlock() -> bool:
-    unlock = NAND_UNLOCKS[ARGUMENTS.target.device]
-    return mt8167_step(source=unpack(download=unlock.source), unlock=unlock)
 
 
 def stages() -> dict[State, Stage]:
