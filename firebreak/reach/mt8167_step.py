@@ -5,7 +5,6 @@ import subprocess
 from typing import TYPE_CHECKING
 
 from firebreak.formats.mt8167.bootchain import (
-    DUMMY_MEID,
     firmware_bridge,
     oem_code_from_boot0,
     tee1_candidate,
@@ -21,6 +20,7 @@ if TYPE_CHECKING:
 
     from firebreak.plugin import Unlock
 
+DUMMY_MEID = b"EchoMuseDummyID1"
 ENABLED = False
 FASTBOOT_PRODUCTS = {"crumpet": "OKAYCRUMPET", "doebrite": "OKAYDOEBRITE"}
 

@@ -94,7 +94,6 @@ LK_SELECTORS: dict[bytes, bytes] = {
     b"ffffff0000000000": b"amzn,crumpet",
 }
 ALLOWED_BOARDS = {b"amzn,crumpet-pvt", b"amzn,crumpet-mp-prq"}
-DUMMY_MEID = b"EchoMuseDummyID1"
 
 BRIDGE_PATCH_ATF_E600 = (
     (0x02C4, 0xE3A02CD6, 0xE3A02CE6),
