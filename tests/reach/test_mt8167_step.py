@@ -1,5 +1,10 @@
 from __future__ import annotations
 
+import hashlib
+import io
+import json
+import struct
+import zipfile
 from typing import TYPE_CHECKING
 
 import pytest
@@ -22,6 +27,9 @@ STOCK_CRUMPET = {
     "product": "OKAYCRUMPET",
     "unlock_status": "false",
 }
+FAKE_KERNEL = b"\x00" * 1024
+FAKE_RAMDISK = b"\x1f\x8b\x08" + b"\x00" * 1021
+FAKE_TEE1 = (b"\x00" * 0x500000, {"full_tee1_sha256": "a" * 64})
 
 
 def arm(
@@ -37,46 +45,25 @@ class FakeFastboot:
     def __init__(self) -> None:
         self.did: list[str] = []
 
-    def ensure(self, **_: object) -> None:
-        self.did.append("ensure")
+    def hand_off(self, **_: object) -> list[str]:
+        self.did.append("hand_off")
+        return []
 
     def close(self) -> None:
         self.did.append("close")
 
 
-TEE1_RESULT = (b"\x00" * 0x500000, {"full_tee1_sha256": "a" * 64})
-
-
 def arm_enabled(
     *,
     monkeypatch: pytest.MonkeyPatch,
-    tmp_path: pathlib.Path,
     values: dict[str, str],
 ) -> FakeFastboot:
     arm(monkeypatch=monkeypatch, values=values)
     monkeypatch.setattr(mt8167_step, "ENABLED", True)
     monkeypatch.setattr(mt8167_step, "say", lambda **_: None)
-    work = tmp_path / "mt8167-work"
-    work.mkdir()
-    fb = FakeFastboot()
-    monkeypatch.setattr(mt8167_step, "attach", lambda: fb)
-    data = DeviceData(
-        board_compatible=b"amzn,crumpet-pvt",
-        devinfo=b"\x00" * 404,
-        idme=b"\x00" * 0x200000,
-        meid=None,
-        reference_fdt=b"\x00" * 64,
-        serial="ABCD0123EFGH4567",
-    )
-    monkeypatch.setattr(mt8167_step, "collect", lambda **_: data)
-    monkeypatch.setattr(mt8167_step, "build_tee1", lambda **_: TEE1_RESULT)
-    monkeypatch.setattr(
-        mt8167_step,
-        "prepare_write",
-        lambda **_: (work / "out.img", "d41d8cd98f00b204e9800998ecf8427e"),
-    )
-    monkeypatch.setattr(mt8167_step, "write_tee1", lambda **_: None)
-    return fb
+    monkeypatch.setattr(mt8167_step, "stage_recovery", lambda **_: None)
+    monkeypatch.setattr(mt8167_step, "ensure_bootchain", lambda **_: None)
+    return FakeFastboot()
 
 
 def test_a_device_not_in_fastboot_is_refused(
@@ -154,27 +141,305 @@ def test_enabled_flag_defaults_false() -> None:
     assert mt8167_step.ENABLED is False
 
 
-def test_enabled_step_runs_full_chain(
+def test_enabled_step_dispatches_stage_then_ensure(
     *, monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path
 ) -> None:
-    source = tmp_path / "kit.zip"
-    source.write_bytes(b"")
-    fb = arm_enabled(monkeypatch=monkeypatch, tmp_path=tmp_path, values=STOCK)
+    source = tmp_path / "kit"
+    source.mkdir()
+    called: list[str] = []
+    monkeypatch.setattr(
+        mt8167_step, "stage_recovery",
+        lambda **_: called.append("stage"),
+    )
+    monkeypatch.setattr(
+        mt8167_step, "ensure_bootchain",
+        lambda **_: called.append("ensure"),
+    )
+    arm(monkeypatch=monkeypatch, values=STOCK)
+    monkeypatch.setattr(mt8167_step, "ENABLED", True)
+    monkeypatch.setattr(mt8167_step, "say", lambda **_: None)
     result = mt8167_step.mt8167_step(
         phase=0, source=source, unlock=doebrite.ECHO_MT8167_V1_0_3,
     )
     assert result is True
-    assert fb.did == ["ensure", "close"]
+    assert called == ["stage", "ensure"]
+
+
+def test_write_root_adb_slot_is_not_yet_implemented(
+    *, monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path
+) -> None:
+    source = tmp_path / "kit"
+    source.mkdir()
+    monkeypatch.setattr(
+        mt8167_step, "stage_recovery", lambda **_: None,
+    )
+    monkeypatch.setattr(
+        mt8167_step, "ensure_bootchain", lambda **_: None,
+    )
+    arm(monkeypatch=monkeypatch, values=STOCK_CRUMPET)
+    monkeypatch.setattr(mt8167_step, "ENABLED", True)
+    monkeypatch.setattr(mt8167_step, "say", lambda **_: None)
+    with pytest.raises(FatalError, match="WriteRootAdbSlot is not yet implemented"):
+        mt8167_step.mt8167_step(
+            phase=0, source=source, unlock=crumpet.ECHO_MT8167_V1_0_3,
+        )
+
+
+def make_boot_img(*, kernel: bytes, page: int = 2048) -> bytes:
+    mtk_header = bytearray(mt8167_step.MTK_HEADER)
+    mtk_header[:4] = mt8167_step.MTK_MAGIC
+    struct.pack_into("<I", mtk_header, 4, len(kernel))
+    kernel_size = len(kernel) + mt8167_step.MTK_HEADER
+    image = bytearray(page + kernel_size + page)
+    image[:8] = b"ANDROID!"
+    struct.pack_into("<I", image, 8, kernel_size)
+    struct.pack_into("<I", image, 36, page)
+    image[page : page + mt8167_step.MTK_HEADER] = mtk_header
+    image[page + mt8167_step.MTK_HEADER : page + kernel_size] = kernel
+    return bytes(image)
+
+
+def make_ota_zip(*, boot_img: bytes, tmp_path: pathlib.Path) -> pathlib.Path:
+    path = tmp_path / "donor.bin"
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as zf:
+        zf.writestr("boot.img", boot_img)
+        zf.writestr("images/preloader.img", b"\xaa" * 100)
+        zf.writestr("images/tz.img", b"\xbb" * 200)
+    path.write_bytes(buf.getvalue())
+    return path
+
+
+def test_extract_kernel_parses_mtk_boot_img(
+    *, monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path,
+) -> None:
+    kernel_data = b"\x42" * 512
+    boot = make_boot_img(kernel=kernel_data)
+    ota_path = make_ota_zip(boot_img=boot, tmp_path=tmp_path)
+    monkeypatch.setattr(mt8167_step, "fetch_ota", lambda **_: ota_path)
+
+    class FakeComponent:
+        ota_md5 = "fake"
+        ota_path = "fake/donor.bin"
+        sha256 = hashlib.sha256(kernel_data).hexdigest()
+        size = len(kernel_data)
+
+    result = mt8167_step.extract_kernel(component=FakeComponent())
+    assert result == kernel_data
+
+
+def test_extract_kernel_rejects_wrong_size(
+    *, monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path,
+) -> None:
+    kernel_data = b"\x42" * 512
+    boot = make_boot_img(kernel=kernel_data)
+    ota_path = make_ota_zip(boot_img=boot, tmp_path=tmp_path)
+    monkeypatch.setattr(mt8167_step, "fetch_ota", lambda **_: ota_path)
+
+    class FakeComponent:
+        ota_md5 = "fake"
+        ota_path = "fake/donor.bin"
+        sha256 = "0" * 64
+        size = 999
+
+    with pytest.raises(FatalError, match="kernel size does not match"):
+        mt8167_step.extract_kernel(component=FakeComponent())
+
+
+def test_extract_kernel_rejects_wrong_hash(
+    *, monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path,
+) -> None:
+    kernel_data = b"\x42" * 512
+    boot = make_boot_img(kernel=kernel_data)
+    ota_path = make_ota_zip(boot_img=boot, tmp_path=tmp_path)
+    monkeypatch.setattr(mt8167_step, "fetch_ota", lambda **_: ota_path)
+
+    class FakeComponent:
+        ota_md5 = "fake"
+        ota_path = "fake/donor.bin"
+        sha256 = "0" * 64
+        size = len(kernel_data)
+
+    with pytest.raises(FatalError, match="kernel hash does not match"):
+        mt8167_step.extract_kernel(component=FakeComponent())
+
+
+def test_fetch_ota_returns_cached(
+    *, monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path,
+) -> None:
+    monkeypatch.setattr(mt8167_step, "CACHE", tmp_path)
+    cached = tmp_path / "donor.bin"
+    cached.write_bytes(b"ota-data")
+    md5 = hashlib.md5(b"ota-data", usedforsecurity=False).hexdigest()
+    monkeypatch.setattr(
+        mt8167_step, "file_digest",
+        lambda **_: md5,
+    )
+    result = mt8167_step.fetch_ota(
+        md5=md5, url="https://example.com/donor.bin",
+    )
+    assert result == cached
+
+
+def test_fetch_ota_rejects_bad_md5(
+    *, monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path,
+) -> None:
+    monkeypatch.setattr(mt8167_step, "CACHE", tmp_path)
+    monkeypatch.setattr(mt8167_step, "say", lambda **_: None)
+    monkeypatch.setattr(
+        mt8167_step, "file_digest",
+        lambda **_: "0" * 32,
+    )
+
+    reads = iter([b"bad-data", b""])
+
+    response = type("R", (), {
+        "read": lambda _, _size: next(reads),
+        "__enter__": lambda s: s,
+        "__exit__": lambda *_: None,
+    })()
+
+    def fake_urlopen(**_: object) -> object:
+        return response
+
+    monkeypatch.setattr(mt8167_step.urllib.request, "urlopen", fake_urlopen)
+    with pytest.raises(FatalError, match="integrity check"):
+        mt8167_step.fetch_ota(
+            md5="expected-md5", url="https://example.com/donor.bin",
+        )
+
+
+def test_stage_recovery_boots_fastboot(
+    *, monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path,
+) -> None:
+    monkeypatch.setattr(mt8167_step, "say", lambda **_: None)
+    monkeypatch.setattr(mt8167_step, "extract_kernel", lambda **_: FAKE_KERNEL)
+    ramdisk_dir = tmp_path / "assets" / "recovery"
+    ramdisk_dir.mkdir(parents=True)
+    ramdisk = FAKE_RAMDISK
+    (ramdisk_dir / mt8167_step.RAMDISK).write_bytes(ramdisk)
+    monkeypatch.setattr(
+        mt8167_step, "RAMDISK_SHA", hashlib.sha256(ramdisk).hexdigest(),
+    )
+    monkeypatch.setattr(mt8167_step, "recovery_bundle", lambda **_: b"bundle")
+    fb = FakeFastboot()
+    monkeypatch.setattr(mt8167_step, "attach", lambda: fb)
+    monkeypatch.setattr(mt8167_step, "run", lambda **_: None)
+
+    class FakeComponent:
+        ota_md5 = "fake"
+        ota_path = "fake/donor.bin"
+        sha256 = "fake"
+        size = 1024
+
+    mt8167_step.stage_recovery(
+        component=FakeComponent(), source=tmp_path,
+        unlock=doebrite.ECHO_MT8167_V1_0_3,
+    )
+    assert fb.did == ["hand_off", "close"]
+
+
+def test_stage_recovery_rejects_bad_ramdisk(
+    *, monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path,
+) -> None:
+    monkeypatch.setattr(mt8167_step, "say", lambda **_: None)
+    monkeypatch.setattr(mt8167_step, "extract_kernel", lambda **_: FAKE_KERNEL)
+    ramdisk_dir = tmp_path / "assets" / "recovery"
+    ramdisk_dir.mkdir(parents=True)
+    (ramdisk_dir / mt8167_step.RAMDISK).write_bytes(b"wrong")
+
+    class FakeComponent:
+        ota_md5 = "fake"
+        ota_path = "fake/donor.bin"
+        sha256 = "fake"
+        size = 1024
+
+    with pytest.raises(FatalError, match="ramdisk does not match"):
+        mt8167_step.stage_recovery(
+            component=FakeComponent(), source=tmp_path,
+            unlock=doebrite.ECHO_MT8167_V1_0_3,
+        )
+
+
+def test_ensure_bootchain_reads_nand_and_writes_tee1(
+    *, monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path,
+) -> None:
+    monkeypatch.setattr(mt8167_step, "say", lambda **_: None)
+    data = DeviceData(
+        board_compatible=b"amzn,crumpet-pvt",
+        devinfo=b"\x00" * 404,
+        idme=b"\x00" * 0x200000,
+        meid=None,
+        reference_fdt=b"\x00" * 64,
+        serial="ABCD0123EFGH4567",
+    )
+    monkeypatch.setattr(mt8167_step, "collect", lambda **_: data)
+    monkeypatch.setattr(mt8167_step, "mtd_table", lambda: "fake-table")
+    monkeypatch.setattr(
+        mt8167_step, "mtd_partition", lambda **_: "/dev/mtd/mtd0",
+    )
+    monkeypatch.setattr(
+        mt8167_step, "read_nand", lambda **_: b"\x00" * 0x500000,
+    )
+    monkeypatch.setattr(
+        mt8167_step, "load_donors", lambda **_: (b"\xaa" * 100, b"\xbb" * 200),
+    )
+    monkeypatch.setattr(mt8167_step, "build_tee1", lambda **_: FAKE_TEE1)
+    work = tmp_path / "mt8167-work"
+    work.mkdir()
+    monkeypatch.setattr(
+        mt8167_step, "prepare_write",
+        lambda **_: (work / "out.img", "d41d8cd98f00b204e9800998ecf8427e"),
+    )
+    written: list[bool] = []
+    monkeypatch.setattr(
+        mt8167_step, "write_tee1", lambda **_: written.append(True),
+    )
+    mt8167_step.ensure_bootchain(source=tmp_path, work=work)
+    assert written == [True]
+
+
+def test_load_donors_extracts_from_ota(
+    *, monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path,
+) -> None:
+    profile_dir = tmp_path / "assets" / "bootchain"
+    profile_dir.mkdir(parents=True)
+    profile = {
+        "donor_ota": {
+            "ota_md5": "fakemd5",
+            "url": "https://example.com/donor.bin",
+        },
+    }
+    (profile_dir / "profile.json").write_text(json.dumps(profile))
+    ota_path = tmp_path / "donor.bin"
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as zf:
+        zf.writestr("images/preloader.img", b"\xaa" * 100)
+        zf.writestr("images/tz.img", b"\xbb" * 200)
+    ota_path.write_bytes(buf.getvalue())
+    monkeypatch.setattr(mt8167_step, "fetch_ota", lambda **_: ota_path)
+    preloader, atf = mt8167_step.load_donors(source=tmp_path)
+    assert preloader == b"\xaa" * 100
+    assert atf == b"\xbb" * 200
+
+
+def test_ota_member_rejects_missing_file() -> None:
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as zf:
+        zf.writestr("other.img", b"x")
+    with zipfile.ZipFile(io.BytesIO(buf.getvalue())) as archive, pytest.raises(
+        FatalError, match="no member",
+    ):
+        mt8167_step.ota_member(
+                archive=archive,
+                candidates=("missing.img",),
+                names=frozenset(archive.namelist()),
+            )
 
 
 def test_build_tee1_uses_device_meid_when_present(
-    *, monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path,
+    *, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    work = tmp_path / "mt8167-work"
-    work.mkdir()
-    names = ("boot0.bin", "donor-preloader.bin", "donor-atf.bin", "tee1-backup.bin")
-    for name in names:
-        (work / name).write_bytes(b"\x00" * 1024)
     real_meid = b"RealMEIDValue16!"
     captured: list[dict[str, object]] = []
 
@@ -195,18 +460,16 @@ def test_build_tee1_uses_device_meid_when_present(
         reference_fdt=b"\x00" * 64,
         serial="ABCD0123EFGH4567",
     )
-    mt8167_step.build_tee1(data=data, work=work)
+    mt8167_step.build_tee1(
+        boot0=b"\x00" * 0x40000, data=data, donor_atf=b"\x00" * 1024,
+        donor_preloader=b"\x00" * 1024, tee1_backup=b"\x00" * 0x500000,
+    )
     assert captured[0]["config"]["meid"] == real_meid
 
 
 def test_build_tee1_falls_back_to_dummy_meid(
-    *, monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path,
+    *, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    work = tmp_path / "mt8167-work"
-    work.mkdir()
-    names = ("boot0.bin", "donor-preloader.bin", "donor-atf.bin", "tee1-backup.bin")
-    for name in names:
-        (work / name).write_bytes(b"\x00" * 1024)
     captured: list[dict[str, object]] = []
 
     def fake_candidate(**kwargs: object) -> tuple[bytes, dict[str, str]]:
@@ -226,5 +489,8 @@ def test_build_tee1_falls_back_to_dummy_meid(
         reference_fdt=b"\x00" * 64,
         serial="ABCD0123EFGH4567",
     )
-    mt8167_step.build_tee1(data=data, work=work)
+    mt8167_step.build_tee1(
+        boot0=b"\x00" * 0x40000, data=data, donor_atf=b"\x00" * 1024,
+        donor_preloader=b"\x00" * 1024, tee1_backup=b"\x00" * 0x500000,
+    )
     assert captured[0]["config"]["meid"] == mt8167_step.DUMMY_MEID

@@ -129,6 +129,28 @@ def test_recovery_gate_rejects_the_wrong_state(monkeypatch: pytest.MonkeyPatch) 
         data.recovery_gate()
 
 
+def test_read_nand_returns_exact_bytes(monkeypatch: pytest.MonkeyPatch) -> None:
+    payload = b"\xaa" * 0x40000 + b"\x00" * 16
+    monkeypatch.setattr(
+        name="command",
+        target=data,
+        value=lambda **_: type("R", (), {"stdout": payload})(),
+    )
+    result = data.read_nand(node="/dev/mtd/mtd0", size=0x40000)
+    assert len(result) == 0x40000
+    assert result == payload[: 0x40000]
+
+
+def test_read_nand_rejects_short_data(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(
+        name="command",
+        target=data,
+        value=lambda **_: type("R", (), {"stdout": b"\x00" * 100})(),
+    )
+    with pytest.raises(FatalError, match="NAND read returned 100 bytes"):
+        data.read_nand(node="/dev/mtd/mtd0", size=0x40000)
+
+
 def test_validate_accepts_a_matched_capture() -> None:
     result = data.validate(capture=make_capture(), idme=STOCK_IDME)
     assert result.serial == "ABCD0123EFGH4567"

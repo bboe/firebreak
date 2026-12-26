@@ -14,6 +14,8 @@ if TYPE_CHECKING:
     import pathlib
 
 ALLOWED = frozenset({b"amzn,crumpet-pvt", b"amzn,crumpet-mp-prq"})
+BOOT0_NAME = "brhgptpl_0"
+BOOT0_SIZE = 0x40000
 ARTIFACTS = ("lk-capture.bin", "idme.bin", "devinfo.bin", "stock-lk.dtb")
 CAPTURE_MAGIC = b"EMLKv3\0\0"
 DEVINFO_MARKER = 100
@@ -118,6 +120,21 @@ def read_binary(*, source: str) -> bytes:
         standard_output=subprocess.PIPE,
         timeout=120,
     ).stdout
+
+
+def read_nand(*, node: str, size: int) -> bytes:
+    data = command(
+        arguments=["adb", "exec-out", "nanddump", "-l", str(size), "-q", node],
+        standard_error=subprocess.DEVNULL,
+        standard_input=subprocess.DEVNULL,
+        standard_output=subprocess.PIPE,
+        timeout=120,
+    ).stdout
+    if len(data) < size:
+        raise FatalError(
+            message=f"NAND read returned {len(data)} bytes, expected at least {size}"
+        )
+    return data[:size]
 
 
 def read_idme(*, node: str) -> bytes:
