@@ -4,6 +4,7 @@ import hashlib
 import io
 import json
 import struct
+import subprocess
 import zipfile
 from typing import TYPE_CHECKING
 
@@ -958,3 +959,94 @@ def test_read_host_adb_key_raises_when_missing(
     monkeypatch.setattr(mt8167_step.pathlib.Path, "home", lambda: tmp_path)
     with pytest.raises(FatalError, match="no ADB public key"):
         mt8167_step.read_host_adb_key()
+
+
+def test_push_boot_image_succeeds_on_first_try(
+    *, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    pushed: list[str] = []
+
+    def fake_run(
+        **kwargs: object,
+    ) -> subprocess.CompletedProcess:
+        pushed.append(str(kwargs.get("arguments", [""])[-1]))
+        return subprocess.CompletedProcess(args=[], returncode=0)
+
+    monkeypatch.setattr(mt8167_step, "run", fake_run)
+    mt8167_step.push_boot_image(image=b"\xaa" * 10, remote="/tmp/boot.img")
+    assert len(pushed) == 1
+
+
+def test_push_boot_image_retries_and_fails(
+    *, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    attempts: list[int] = []
+
+    def fake_run(**_: object) -> subprocess.CompletedProcess:
+        attempts.append(1)
+        return subprocess.CompletedProcess(args=[], returncode=1)
+
+    monkeypatch.setattr(mt8167_step, "run", fake_run)
+    monkeypatch.setattr(mt8167_step, "adb_shell", lambda **_: "")
+    with pytest.raises(FatalError, match="did not reach the device"):
+        mt8167_step.push_boot_image(
+            image=b"\xaa" * 10, remote="/tmp/boot.img",
+        )
+    assert len(attempts) == mt8167_step.NAND_PUSH_TRIES
+
+
+def test_read_system_files_reads_required_and_optional(
+    *, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    shell_calls: list[str] = []
+
+    def fake_adb(*, command: str, **_: object) -> str:
+        shell_calls.append(command)
+        if "readlink" in command:
+            return "/dev/ubi0_1\n"
+        if "ubiblock" in command:
+            return "/dev/ubiblock0_1\n"
+        if "mount -t squashfs" in command:
+            return ""
+        if "umount" in command:
+            return ""
+        if "present" in command:
+            return "present\n"
+        return ""
+
+    monkeypatch.setattr(mt8167_step, "adb_shell", fake_adb)
+    monkeypatch.setattr(
+        mt8167_step, "read_binary",
+        lambda *, source: source.encode(),
+    )
+    result = mt8167_step.read_system_files(slot="a")
+    assert "sbin/adbd" in result
+    assert "init.rc" in result
+    assert "sepolicy" in result
+
+
+def test_read_system_files_raises_on_bad_ubi(
+    *, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(
+        mt8167_step, "adb_shell",
+        lambda **_: "garbage\n",
+    )
+    with pytest.raises(FatalError, match="cannot find UBI"):
+        mt8167_step.read_system_files(slot="a")
+
+
+def test_read_system_files_raises_on_no_block(
+    *, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    calls: list[int] = []
+
+    def fake_adb(*, command: str, **_: object) -> str:
+        calls.append(1)
+        if "readlink" in command:
+            return "/dev/ubi0_1\n"
+        return "\n"
+
+    monkeypatch.setattr(mt8167_step, "adb_shell", fake_adb)
+    with pytest.raises(FatalError, match="no UBI block"):
+        mt8167_step.read_system_files(slot="a")
