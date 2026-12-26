@@ -14,9 +14,9 @@ if TYPE_CHECKING:
     import pathlib
 
 ALLOWED = frozenset({b"amzn,crumpet-pvt", b"amzn,crumpet-mp-prq"})
+ARTIFACTS = ("lk-capture.bin", "idme.bin", "devinfo.bin", "stock-lk.dtb")
 BOOT0_NAME = "brhgptpl_0"
 BOOT0_SIZE = 0x40000
-ARTIFACTS = ("lk-capture.bin", "idme.bin", "devinfo.bin", "stock-lk.dtb")
 CAPTURE_MAGIC = b"EMLKv3\0\0"
 DEVINFO_MARKER = 100
 DEVINFO_SIZE = 404
@@ -122,6 +122,13 @@ def read_binary(*, source: str) -> bytes:
     ).stdout
 
 
+def read_idme(*, node: str) -> bytes:
+    idme = read_binary(source=node)
+    if idme != read_binary(source=node):
+        raise FatalError(message="the IDME partition read back differently")
+    return idme
+
+
 def read_nand(*, node: str, size: int) -> bytes:
     data = command(
         arguments=["adb", "exec-out", "nanddump", "-l", str(size), "-q", node],
@@ -135,13 +142,6 @@ def read_nand(*, node: str, size: int) -> bytes:
             message=f"NAND read returned {len(data)} bytes, expected at least {size}"
         )
     return data[:size]
-
-
-def read_idme(*, node: str) -> bytes:
-    idme = read_binary(source=node)
-    if idme != read_binary(source=node):
-        raise FatalError(message="the IDME partition read back differently")
-    return idme
 
 
 def recovery_gate() -> None:

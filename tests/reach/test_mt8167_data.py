@@ -119,14 +119,14 @@ def test_parse_capture_rejects_a_short_devinfo() -> None:
         data.parse_capture(data=bytes(broken))
 
 
-def test_recovery_gate_rejects_the_wrong_state(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_read_nand_rejects_short_data(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(
-        name="run",
+        name="command",
         target=data,
-        value=lambda **_: type("R", (), {"stdout": "sideload\n"})(),
+        value=lambda **_: type("R", (), {"stdout": b"\x00" * 100})(),
     )
-    with pytest.raises(FatalError, match="qualified Echo MT8167 RAM recovery"):
-        data.recovery_gate()
+    with pytest.raises(FatalError, match="NAND read returned 100 bytes"):
+        data.read_nand(node="/dev/mtd/mtd0", size=0x40000)
 
 
 def test_read_nand_returns_exact_bytes(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -138,17 +138,17 @@ def test_read_nand_returns_exact_bytes(monkeypatch: pytest.MonkeyPatch) -> None:
     )
     result = data.read_nand(node="/dev/mtd/mtd0", size=0x40000)
     assert len(result) == 0x40000
-    assert result == payload[: 0x40000]
+    assert result == payload[:0x40000]
 
 
-def test_read_nand_rejects_short_data(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_recovery_gate_rejects_the_wrong_state(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(
-        name="command",
+        name="run",
         target=data,
-        value=lambda **_: type("R", (), {"stdout": b"\x00" * 100})(),
+        value=lambda **_: type("R", (), {"stdout": "sideload\n"})(),
     )
-    with pytest.raises(FatalError, match="NAND read returned 100 bytes"):
-        data.read_nand(node="/dev/mtd/mtd0", size=0x40000)
+    with pytest.raises(FatalError, match="qualified Echo MT8167 RAM recovery"):
+        data.recovery_gate()
 
 
 def test_validate_accepts_a_matched_capture() -> None:

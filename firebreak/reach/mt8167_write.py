@@ -24,10 +24,6 @@ WRITE_OK = "written"
 WRITE_TIMEOUT = 180
 
 
-def find_tee1(*, table: str) -> str:
-    return mtd_partition(name=TEE1_NAME, size=TEE1_SIZE, table=table)
-
-
 def erase_tee1(*, node: str) -> None:
     said = adb_shell(
         command=f"flash_eraseall {node} && echo {ERASE_OK}",
@@ -35,13 +31,51 @@ def erase_tee1(*, node: str) -> None:
     )
     if last_line(said=said) != ERASE_OK:
         raise FatalError(
-            message=f"NAND erase of {TEE1_NAME} did not confirm;"
-            " nothing was written"
+            message=f"NAND erase of {TEE1_NAME} did not confirm; nothing was written"
         )
 
 
+def find_tee1(*, table: str) -> str:
+    return mtd_partition(name=TEE1_NAME, size=TEE1_SIZE, table=table)
+
+
+def flush_caches() -> None:
+    said = adb_shell(
+        command=f"sync && echo 3 > /proc/sys/vm/drop_caches && echo {FLUSH_OK}",
+        timeout=60,
+    )
+    if last_line(said=said) != FLUSH_OK:
+        raise FatalError(message="cache flush did not confirm; do not reboot")
+
+
+def nand_write(*, node: str, remote: str) -> None:
+    said = adb_shell(
+        command=(f"nandwrite -p {node} {remote} && rm -f {remote} && echo {WRITE_OK}"),
+        timeout=WRITE_TIMEOUT,
+    )
+    if last_line(said=said) != WRITE_OK:
+        raise FatalError(
+            message=f"nandwrite to {TEE1_NAME} did not confirm; do not reboot"
+        )
+
+
+def prepare_write(
+    *,
+    tee1: bytes,
+    work: pathlib.Path,
+) -> tuple[pathlib.Path, str]:
+    if len(tee1) != TEE1_SIZE:
+        raise FatalError(message="TEE1 candidate has wrong size")
+    path = work / f"{TEE1_NAME}-candidate.img"
+    path.write_bytes(tee1)
+    md5 = hashlib.md5(tee1, usedforsecurity=False).hexdigest()
+    return path, md5
+
+
 def push_image(
-    *, local: pathlib.Path, remote: str,
+    *,
+    local: pathlib.Path,
+    remote: str,
 ) -> None:
     for attempt in range(PUSH_TRIES):
         pushed = run(
@@ -58,28 +92,10 @@ def push_image(
     )
 
 
-def nand_write(*, node: str, remote: str) -> None:
-    said = adb_shell(
-        command=(
-            f"nandwrite -p {node} {remote}"
-            f" && rm -f {remote}"
-            f" && echo {WRITE_OK}"
-        ),
-        timeout=WRITE_TIMEOUT,
-    )
-    if last_line(said=said) != WRITE_OK:
-        raise FatalError(
-            message=f"nandwrite to {TEE1_NAME} did not confirm;"
-            " do not reboot"
-        )
-
-
 def read_back_md5(*, node: str, size: int) -> str:
     said = adb_shell(
         command=(
-            f"nanddump -l {size} {node}"
-            f" | dd bs=1 count={size} 2>/dev/null"
-            f" | md5sum"
+            f"nanddump -l {size} {node} | dd bs=1 count={size} 2>/dev/null | md5sum"
         ),
         timeout=READ_BACK_TIMEOUT,
     )
@@ -88,21 +104,8 @@ def read_back_md5(*, node: str, size: int) -> str:
     if parts and len(parts[0]) == MD5_LENGTH:
         return parts[0]
     raise FatalError(
-        message=f"{TEE1_NAME} could not be read back after write;"
-        " do not reboot"
+        message=f"{TEE1_NAME} could not be read back after write; do not reboot"
     )
-
-
-def flush_caches() -> None:
-    said = adb_shell(
-        command="sync && echo 3 > /proc/sys/vm/drop_caches"
-        f" && echo {FLUSH_OK}",
-        timeout=60,
-    )
-    if last_line(said=said) != FLUSH_OK:
-        raise FatalError(
-            message="cache flush did not confirm; do not reboot"
-        )
 
 
 def verify_tee1(*, got: str, want: str) -> None:
@@ -130,14 +133,3 @@ def write_tee1(
     got = read_back_md5(node=node, size=TEE1_SIZE)
     verify_tee1(got=got, want=image_md5)
     PROGRESS.end()
-
-
-def prepare_write(
-    *, tee1: bytes, work: pathlib.Path,
-) -> tuple[pathlib.Path, str]:
-    if len(tee1) != TEE1_SIZE:
-        raise FatalError(message="TEE1 candidate has wrong size")
-    path = work / f"{TEE1_NAME}-candidate.img"
-    path.write_bytes(tee1)
-    md5 = hashlib.md5(tee1, usedforsecurity=False).hexdigest()
-    return path, md5
