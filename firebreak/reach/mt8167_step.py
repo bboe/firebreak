@@ -23,6 +23,7 @@ from firebreak.formats.mt8167.bootchain import (
     tee1_candidate,
 )
 from firebreak.formats.mt8167.bundle import recovery_bundle
+from firebreak.formats.mt8167.doebrite_wrap import wrap_boot_image
 from firebreak.formats.mt8167.firmware import mtd_partition
 from firebreak.formats.mt8167.rootadb import (
     OTA_RC_SERVICE_MAP,
@@ -73,11 +74,12 @@ DISCONNECT_TIMEOUT = 45
 DUMMY_MEID = b"EchoMuseDummyID1"
 ENABLED = False
 FASTBOOT_PRODUCTS = {"crumpet": "OKAYCRUMPET", "doebrite": "OKAYDOEBRITE"}
+LK_SIZE = 0x180000
+MANIFEST_MEMBER = "assets/root-adb/manifest.json"
 MISC_NAME = "misc"
 MISC_SIZE = 0x200000
 MTK_HEADER = 0x200
 MTK_MAGIC = b"\x88\x16\x88\x58"
-MANIFEST_MEMBER = "assets/root-adb/manifest.json"
 NAND_PUSH_TRIES = 3
 NAND_WRITE_TIMEOUT = 180
 OTA_TIMEOUT = 600
@@ -93,7 +95,7 @@ SLOT_WRITE_OK = "written"
 SYSTEM_MOUNT = str(DOT_TEMPORARY_DIRECTORY / "rootadb-system")
 
 
-def activate_slot(*, slot: str, device_name: str) -> None:
+def activate_slot(*, device_name: str, slot: str) -> None:
     if slot not in {"a", "b"}:
         raise FatalError(message=f"invalid target slot: {slot!r}")
     say(text=f"activating slot {slot}")
@@ -126,18 +128,18 @@ def build_tee1(
     tee1_backup: bytes,
 ) -> tuple[bytes, dict[str, object]]:
     config: dict[str, object] = {
-        "dtb": data.reference_fdt,
         "bridge": firmware_bridge(),
+        "donor": donor_preloader,
+        "dtb": data.reference_fdt,
+        "initrd_end_offset": 0x104,
         "meid": data.meid if data.meid is not None else DUMMY_MEID,
         "oem": oem_code_from_boot0(boot0=boot0),
-        "donor": donor_preloader,
-        "initrd_end_offset": 0x104,
     }
     return tee1_candidate(
         config=config,
-        tee1_backup=tee1_backup,
-        donor_preloader=donor_preloader,
         donor_atf=donor_atf,
+        donor_preloader=donor_preloader,
+        tee1_backup=tee1_backup,
     )
 
 
@@ -155,13 +157,27 @@ def ensure_bootchain(*, source: pathlib.Path, work: pathlib.Path) -> None:
     preloader, atf = load_donors(source=source)
     say(text="building the TEE1 bootchain candidate")
     tee1, manifest = build_tee1(
-        boot0=boot0, data=data, donor_atf=atf,
-        donor_preloader=preloader, tee1_backup=tee1_backup,
+        boot0=boot0,
+        data=data,
+        donor_atf=atf,
+        donor_preloader=preloader,
+        tee1_backup=tee1_backup,
     )
     say(text=f"TEE1 built: {manifest['full_tee1_sha256'][:16]}…")
     image, md5 = prepare_write(tee1=tee1, work=work)
     write_tee1(image=image, image_md5=md5)
     say(text="TEE1 written and verified")
+
+
+def erase_boot_slot(*, node: str, slot: str) -> None:
+    said = adb_shell(
+        command=f"flash_eraseall {node} && echo {SLOT_ERASE_OK}",
+        timeout=NAND_WRITE_TIMEOUT,
+    )
+    if last_line(said=said) != SLOT_ERASE_OK:
+        raise FatalError(
+            message=f"NAND erase of boot_{slot} did not confirm",
+        )
 
 
 def extract_kernel(*, component: OtaComponent) -> bytes:
@@ -197,7 +213,8 @@ def fetch_ota(*, md5: str, url: str) -> pathlib.Path:
     request = urllib.request.Request(headers={"User-Agent": "firebreak"}, url=url)
     try:
         with urllib.request.urlopen(  # ruff: ignore[multiple-with-statements]
-            timeout=OTA_TIMEOUT, url=request,
+            timeout=OTA_TIMEOUT,
+            url=request,
         ) as response:
             with part.open(mode="wb") as out:
                 while chunk := response.read(1 << 20):
@@ -212,6 +229,15 @@ def fetch_ota(*, md5: str, url: str) -> pathlib.Path:
         raise FatalError(message=f"{name} failed its integrity check")
     part.replace(target=target)
     return target
+
+
+def flush_boot_caches() -> None:
+    said = adb_shell(
+        command=f"sync && echo 3 > /proc/sys/vm/drop_caches && echo {SLOT_FLUSH_OK}",
+        timeout=60,
+    )
+    if last_line(said=said) != SLOT_FLUSH_OK:
+        raise FatalError(message="cache flush did not confirm")
 
 
 def gate(*, unlock: Unlock) -> None:
@@ -264,6 +290,19 @@ def load_donors(*, source: pathlib.Path) -> tuple[bytes, bytes]:
     return preloader, atf
 
 
+def load_kit_assets(*, source: pathlib.Path) -> KitAssets:
+    with zipfile.ZipFile(source) as archive:
+        manifest = json.loads(archive.read(MANIFEST_MEMBER))
+        shim = archive.read(SHIM_MEMBER)
+        expected = manifest["slot_entry_sha256"]
+        if hashlib.sha256(shim).hexdigest() != expected:
+            raise FatalError(message="slot-entry.bin SHA-256 mismatch")
+        busybox = archive.read("assets/root-adb/busybox")
+        if busybox[:4] != b"\x7fELF":
+            raise FatalError(message="busybox is not an ELF binary")
+    return KitAssets(busybox=busybox, manifest=manifest, shim=shim)
+
+
 def mt8167_step(*, phase: int, source: pathlib.Path, unlock: Unlock) -> bool:
     gate(unlock=unlock)
     passes = unlock.passes
@@ -287,14 +326,29 @@ def mt8167_step(*, phase: int, source: pathlib.Path, unlock: Unlock) -> bool:
         if isinstance(step, EnsureBootchain):
             ensure_bootchain(source=source, work=work)
         elif isinstance(step, WriteRootAdbSlot):
-            target_slot = write_root_adb_slot(source=source)
+            target_slot = write_root_adb_slot(
+                device_name=unlock.device.name,
+                source=source,
+            )
         elif isinstance(step, ActivateSlot):
             if target_slot is None:
                 raise FatalError(message="no slot was written")
-            activate_slot(slot=target_slot, device_name=unlock.device.name)
+            activate_slot(device_name=unlock.device.name, slot=target_slot)
         elif isinstance(step, PowerOff):
             power_off()
     return True
+
+
+def nand_write_boot(*, node: str, remote: str, slot: str) -> None:
+    said = adb_shell(
+        command=f"nandwrite -p {node} {remote}"
+        f" && rm -f {remote} && echo {SLOT_WRITE_OK}",
+        timeout=NAND_WRITE_TIMEOUT,
+    )
+    if last_line(said=said) != SLOT_WRITE_OK:
+        raise FatalError(
+            message=f"nandwrite to boot_{slot} did not confirm; do not reboot"
+        )
 
 
 def not_enabled(*, source: pathlib.Path, unlock: Unlock) -> str:
@@ -320,14 +374,13 @@ def ota_member(
     for candidate in candidates:
         if candidate in names:
             return archive.read(candidate)
-    raise FatalError(
-        message=f"the OTA has no member from {', '.join(candidates)}"
-    )
+    raise FatalError(message=f"the OTA has no member from {', '.join(candidates)}")
 
 
 def parse_bcb_status(*, status: str) -> tuple[int, int]:
     match = re.search(
-        r"\bslot_a=([0-9a-fA-F]{2})\s+slot_b=([0-9a-fA-F]{2})\b", status,
+        r"\bslot_a=([0-9a-fA-F]{2})\s+slot_b=([0-9a-fA-F]{2})\b",
+        status,
     )
     if not match:
         raise FatalError(message=f"cannot parse BCB status: {status!r}")
@@ -350,25 +403,47 @@ def power_off() -> None:
     raise FatalError(message="the recovery still responds after poweroff")
 
 
-def stage_recovery(
-    *, component: OtaComponent, source: pathlib.Path, unlock: Unlock,
-) -> None:
-    say(text="fetching the recovery kernel")
-    kernel = extract_kernel(component=component)
-    ramdisk = (source / "assets" / "recovery" / RAMDISK).read_bytes()
-    if hashlib.sha256(ramdisk).hexdigest() != RAMDISK_SHA:
-        raise FatalError(message="the recovery ramdisk does not match")
-    say(text="building the RAM recovery bundle")
-    bundle = recovery_bundle(
-        board=unlock.device.name, kernel=kernel, ramdisk=ramdisk,
-        readonly=True, slot="a",
+def push_boot_image(*, image: bytes, remote: str) -> None:
+    with tempfile.NamedTemporaryFile(suffix=".img") as tmp:
+        tmp.write(image)
+        tmp.flush()
+        for attempt in range(NAND_PUSH_TRIES):
+            pushed = run(
+                arguments=["adb", "push", tmp.name, remote],
+                timeout=NAND_WRITE_TIMEOUT,
+            )
+            if pushed.returncode == 0:
+                return
+            if attempt + 1 < NAND_PUSH_TRIES:
+                adb_shell(command="true", timeout=30)
+    raise FatalError(message="the boot image did not reach the device")
+
+
+def read_back_boot_md5(*, node: str, size: int) -> str:
+    said = adb_shell(
+        command=f"nanddump -l {size} {node}"
+        f" | dd bs=1 count={size} 2>/dev/null"
+        " | md5sum",
+        timeout=READ_BACK_TIMEOUT,
     )
-    say(text="booting the RAM recovery over fastboot")
-    fb = attach()
-    fb.hand_off(board=unlock.device.name, payload=bundle)
-    fb.close()
-    say(text="waiting for the RAM recovery")
-    run(arguments=["adb", "wait-for-recovery"], timeout=RECOVERY_TIMEOUT)
+    line = last_line(said=said.rstrip())
+    parts = line.split()
+    md5_length = 32
+    if parts and len(parts[0]) == md5_length:
+        return parts[0]
+    raise FatalError(
+        message="boot slot could not be read back after write; do not reboot"
+    )
+
+
+def read_host_adb_key() -> bytes:
+    candidates = (pathlib.Path.home() / ".android" / "adbkey.pub",)
+    for path in candidates:
+        if path.is_file():
+            return validate_adb_key(path.read_bytes())
+    raise FatalError(
+        message="no ADB public key found at ~/.android/adbkey.pub",
+    )
 
 
 def read_system_files(*, slot: str) -> dict[str, bytes]:
@@ -402,8 +477,7 @@ def read_system_files(*, slot: str) -> dict[str, bytes]:
         files[rel] = read_binary(source=f"{SYSTEM_MOUNT}/{rel}")
     for rel, _ in OTA_RC_SERVICE_MAP:
         check = adb_shell(
-            command=f'[ -f "{SYSTEM_MOUNT}/{rel}" ]'
-            f" && echo present || echo absent",
+            command=f'[ -f "{SYSTEM_MOUNT}/{rel}" ] && echo present || echo absent',
         ).strip()
         if check == "present":
             files[rel] = read_binary(source=f"{SYSTEM_MOUNT}/{rel}")
@@ -411,24 +485,60 @@ def read_system_files(*, slot: str) -> dict[str, bytes]:
     return files
 
 
-def load_kit_assets(*, source: pathlib.Path) -> KitAssets:
-    with zipfile.ZipFile(source) as archive:
-        manifest = json.loads(archive.read(MANIFEST_MEMBER))
-        shim = archive.read(SHIM_MEMBER)
-        expected = manifest["slot_entry_sha256"]
-        if hashlib.sha256(shim).hexdigest() != expected:
-            raise FatalError(message="slot-entry.bin SHA-256 mismatch")
-        busybox = archive.read("assets/root-adb/busybox")
-        if busybox[:4] != b"\x7fELF":
-            raise FatalError(message="busybox is not an ELF binary")
-    return KitAssets(shim=shim, busybox=busybox, manifest=manifest)
+def stage_recovery(
+    *,
+    component: OtaComponent,
+    source: pathlib.Path,
+    unlock: Unlock,
+) -> None:
+    say(text="fetching the recovery kernel")
+    kernel = extract_kernel(component=component)
+    ramdisk = (source / "assets" / "recovery" / RAMDISK).read_bytes()
+    if hashlib.sha256(ramdisk).hexdigest() != RAMDISK_SHA:
+        raise FatalError(message="the recovery ramdisk does not match")
+    say(text="building the RAM recovery bundle")
+    bundle = recovery_bundle(
+        board=unlock.device.name,
+        kernel=kernel,
+        ramdisk=ramdisk,
+        readonly=True,
+        slot="a",
+    )
+    say(text="booting the RAM recovery over fastboot")
+    fb = attach()
+    fb.hand_off(board=unlock.device.name, payload=bundle)
+    fb.close()
+    say(text="waiting for the RAM recovery")
+    run(arguments=["adb", "wait-for-recovery"], timeout=RECOVERY_TIMEOUT)
+
+
+def unwritten() -> str:
+    return "Nothing was written."
+
+
+def wrap_for_doebrite(
+    *,
+    boot_img: bytes,
+    slot: str,
+    table: str,
+) -> bytes:
+    say(text="wrapping boot image in doebrite container")
+    lk_node = mtd_partition(name="lk_a", size=LK_SIZE, table=table)
+    lk_bytes = read_nand(node=lk_node, size=LK_SIZE)
+    return wrap_boot_image(
+        boot_img=boot_img,
+        lk_bytes=lk_bytes,
+        slot=slot,
+    )
 
 
 def write_boot_slot(*, image: bytes, slot: str) -> None:
     say(text=f"writing boot slot {slot}")
     table = mtd_table()
     node = mtd_partition(
-        name=f"boot_{slot}", size=BOOT_SLOT_SIZE, table=table,
+        name=f"boot_{slot}",
+        size=BOOT_SLOT_SIZE,
+        table=table,
     )
     remote = str(DOT_TEMPORARY_DIRECTORY / f"boot_{slot}.img")
     push_boot_image(image=image, remote=remote)
@@ -444,76 +554,10 @@ def write_boot_slot(*, image: bytes, slot: str) -> None:
         )
 
 
-def push_boot_image(*, image: bytes, remote: str) -> None:
-    with tempfile.NamedTemporaryFile(suffix=".img") as tmp:
-        tmp.write(image)
-        tmp.flush()
-        for attempt in range(NAND_PUSH_TRIES):
-            pushed = run(
-                arguments=["adb", "push", tmp.name, remote],
-                timeout=NAND_WRITE_TIMEOUT,
-            )
-            if pushed.returncode == 0:
-                return
-            if attempt + 1 < NAND_PUSH_TRIES:
-                adb_shell(command="true", timeout=30)
-    raise FatalError(message="the boot image did not reach the device")
-
-
-def erase_boot_slot(*, node: str, slot: str) -> None:
-    said = adb_shell(
-        command=f"flash_eraseall {node} && echo {SLOT_ERASE_OK}",
-        timeout=NAND_WRITE_TIMEOUT,
-    )
-    if last_line(said=said) != SLOT_ERASE_OK:
-        raise FatalError(
-            message=f"NAND erase of boot_{slot} did not confirm",
-        )
-
-
-def nand_write_boot(*, node: str, remote: str, slot: str) -> None:
-    said = adb_shell(
-        command=f"nandwrite -p {node} {remote}"
-        f" && rm -f {remote} && echo {SLOT_WRITE_OK}",
-        timeout=NAND_WRITE_TIMEOUT,
-    )
-    if last_line(said=said) != SLOT_WRITE_OK:
-        raise FatalError(
-            message=f"nandwrite to boot_{slot} did not confirm;"
-            " do not reboot"
-        )
-
-
-def flush_boot_caches() -> None:
-    said = adb_shell(
-        command="sync && echo 3 > /proc/sys/vm/drop_caches"
-        f" && echo {SLOT_FLUSH_OK}",
-        timeout=60,
-    )
-    if last_line(said=said) != SLOT_FLUSH_OK:
-        raise FatalError(message="cache flush did not confirm")
-
-
-def read_back_boot_md5(*, node: str, size: int) -> str:
-    said = adb_shell(
-        command=f"nanddump -l {size} {node}"
-        f" | dd bs=1 count={size} 2>/dev/null"
-        " | md5sum",
-        timeout=READ_BACK_TIMEOUT,
-    )
-    line = last_line(said=said.rstrip())
-    parts = line.split()
-    md5_length = 32
-    if parts and len(parts[0]) == md5_length:
-        return parts[0]
-    raise FatalError(
-        message="boot slot could not be read back after write;"
-        " do not reboot"
-    )
-
-
 def write_root_adb_slot(
-    *, source: pathlib.Path,
+    *,
+    device_name: str,
+    source: pathlib.Path,
 ) -> str:
     slot = adb_shell(command=ACTIVE_SLOT_SCRIPT)
     if slot not in {"a", "b"}:
@@ -523,31 +567,25 @@ def write_root_adb_slot(
     system_files = read_system_files(slot=target)
     table = mtd_table()
     boot_node = mtd_partition(
-        name=f"boot_{target}", size=BOOT_SLOT_SIZE, table=table,
+        name=f"boot_{target}",
+        size=BOOT_SLOT_SIZE,
+        table=table,
     )
     boot_raw = read_nand(node=boot_node, size=BOOT_SLOT_SIZE)
     host_key = read_host_adb_key()
     kit = load_kit_assets(source=source)
     boot_source = BootSource(
-        boot=boot_raw, system_files=system_files, host_key=host_key,
+        boot=boot_raw,
+        host_key=host_key,
+        system_files=system_files,
     )
     say(text="building the root-ADB boot image")
     image = build_root_adb_image(boot_source, kit)
+    if device_name == "doebrite":
+        image = wrap_for_doebrite(
+            boot_img=image,
+            slot=target,
+            table=table,
+        )
     write_boot_slot(image=image, slot=target)
     return target
-
-
-def read_host_adb_key() -> bytes:
-    candidates = (
-        pathlib.Path.home() / ".android" / "adbkey.pub",
-    )
-    for path in candidates:
-        if path.is_file():
-            return validate_adb_key(path.read_bytes())
-    raise FatalError(
-        message="no ADB public key found at ~/.android/adbkey.pub",
-    )
-
-
-def unwritten() -> str:
-    return "Nothing was written."
