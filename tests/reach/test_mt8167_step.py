@@ -170,24 +170,40 @@ def test_enabled_step_dispatches_stage_ensure_poweroff(
     assert called == ["stage", "ensure", "power_off"]
 
 
-def test_write_root_adb_slot_is_not_yet_implemented(
+def test_crumpet_dispatches_write_root_adb_and_activate(
     *, monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path
 ) -> None:
     source = tmp_path / "kit"
     source.mkdir()
+    called: list[str] = []
     monkeypatch.setattr(
-        mt8167_step, "stage_recovery", lambda **_: None,
+        mt8167_step, "stage_recovery",
+        lambda **_: called.append("stage"),
     )
     monkeypatch.setattr(
-        mt8167_step, "ensure_bootchain", lambda **_: None,
+        mt8167_step, "ensure_bootchain",
+        lambda **_: called.append("ensure"),
+    )
+    monkeypatch.setattr(
+        mt8167_step, "write_root_adb_slot",
+        lambda **_: (called.append("write"), "b")[1],
+    )
+    monkeypatch.setattr(
+        mt8167_step, "activate_slot",
+        lambda **_: called.append("activate"),
+    )
+    monkeypatch.setattr(
+        mt8167_step, "power_off",
+        lambda: called.append("power_off"),
     )
     arm(monkeypatch=monkeypatch, values=STOCK_CRUMPET)
     monkeypatch.setattr(mt8167_step, "ENABLED", True)
     monkeypatch.setattr(mt8167_step, "say", lambda **_: None)
-    with pytest.raises(FatalError, match="WriteRootAdbSlot is not yet implemented"):
-        mt8167_step.mt8167_step(
-            phase=0, source=source, unlock=crumpet.ECHO_MT8167_V1_0_3,
-        )
+    result = mt8167_step.mt8167_step(
+        phase=0, source=source, unlock=crumpet.ECHO_MT8167_V1_0_3,
+    )
+    assert result is True
+    assert called == ["stage", "ensure", "write", "activate", "power_off"]
 
 
 def make_boot_img(*, kernel: bytes, page: int = 2048) -> bytes:
@@ -650,3 +666,295 @@ def test_parse_bcb_status_extracts_values() -> None:
 def test_parse_bcb_status_rejects_garbage() -> None:
     with pytest.raises(FatalError, match="cannot parse BCB status"):
         mt8167_step.parse_bcb_status(status="nonsense")
+
+
+def test_write_root_adb_slot_reads_inactive_and_returns_target(
+    *, monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path,
+) -> None:
+    monkeypatch.setattr(mt8167_step, "say", lambda **_: None)
+    monkeypatch.setattr(
+        mt8167_step, "adb_shell", lambda **_: "a",
+    )
+    monkeypatch.setattr(
+        mt8167_step, "read_system_files",
+        lambda **_: {"sbin/adbd": b"x"},
+    )
+    monkeypatch.setattr(
+        mt8167_step, "mtd_table", lambda: 'mtd1: 00f40000 "boot_b"',
+    )
+    monkeypatch.setattr(
+        mt8167_step, "mtd_partition", lambda **_: "/dev/mtd1",
+    )
+    monkeypatch.setattr(
+        mt8167_step, "read_nand", lambda **_: b"\x00" * 16,
+    )
+    monkeypatch.setattr(
+        mt8167_step, "read_host_adb_key", lambda: b"pubkey",
+    )
+    monkeypatch.setattr(
+        mt8167_step, "load_kit_assets",
+        lambda **_: mt8167_step.KitAssets(
+            shim=b"\x00", busybox=b"\x00", manifest={},
+        ),
+    )
+    monkeypatch.setattr(
+        mt8167_step, "build_root_adb_image",
+        lambda *_a, **_k: b"\xab" * 100,
+    )
+    written: list[tuple[bytes, str]] = []
+    monkeypatch.setattr(
+        mt8167_step, "write_boot_slot",
+        lambda *, image, slot: written.append((image, slot)),
+    )
+    result = mt8167_step.write_root_adb_slot(source=tmp_path)
+    assert result == "b"
+    assert written == [(b"\xab" * 100, "b")]
+
+
+def test_write_root_adb_slot_rejects_bad_active_slot(
+    *, monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path,
+) -> None:
+    monkeypatch.setattr(mt8167_step, "say", lambda **_: None)
+    monkeypatch.setattr(
+        mt8167_step, "adb_shell", lambda **_: "c",
+    )
+    with pytest.raises(FatalError, match="unexpected active slot"):
+        mt8167_step.write_root_adb_slot(source=tmp_path)
+
+
+def test_read_system_files_mounts_and_reads(
+    *, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    commands: list[str] = []
+
+    def fake_adb_shell(**kwargs: object) -> str:
+        command = str(kwargs["command"])
+        commands.append(command)
+        if "readlink" in command:
+            return "/dev/ubi0_0"
+        if "ubiblock" in command:
+            return "/dev/block/ubiblock0_0"
+        if "[ -f " in command:
+            return "absent"
+        return ""
+
+    monkeypatch.setattr(mt8167_step, "adb_shell", fake_adb_shell)
+    monkeypatch.setattr(mt8167_step, "say", lambda **_: None)
+    monkeypatch.setattr(
+        mt8167_step, "read_binary",
+        lambda *, source: source.encode(),
+    )
+    files = mt8167_step.read_system_files(slot="a")
+    assert any("mount" in c for c in commands)
+    assert any("umount" in c for c in commands)
+    for req in mt8167_step.REQUIRED_SYSTEM_FILES:
+        assert req in files
+
+
+def test_read_system_files_rejects_missing_ubi(
+    *, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(mt8167_step, "say", lambda **_: None)
+    monkeypatch.setattr(
+        mt8167_step, "adb_shell", lambda **_: "/dev/nope",
+    )
+    with pytest.raises(FatalError, match="cannot find UBI device"):
+        mt8167_step.read_system_files(slot="a")
+
+
+def test_read_system_files_rejects_missing_ubiblock(
+    *, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    call_count = 0
+
+    def fake_adb_shell(**_: object) -> str:
+        nonlocal call_count
+        call_count += 1
+        if call_count == 1:
+            return "/dev/ubi0_0"
+        return ""
+
+    monkeypatch.setattr(mt8167_step, "say", lambda **_: None)
+    monkeypatch.setattr(mt8167_step, "adb_shell", fake_adb_shell)
+    with pytest.raises(FatalError, match="no UBI block device"):
+        mt8167_step.read_system_files(slot="a")
+
+
+def test_load_kit_assets_reads_from_zip(
+    *, tmp_path: pathlib.Path,
+) -> None:
+    shim = b"\xde\xad" * 10
+    busybox = b"\x7fELF" + b"\x00" * 100
+    manifest = {
+        "slot_entry_sha256": hashlib.sha256(shim).hexdigest(),
+    }
+    source = tmp_path / "kit.zip"
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as zf:
+        zf.writestr("assets/root-adb/manifest.json", json.dumps(manifest))
+        zf.writestr("assets/root-adb/slot-entry.bin", shim)
+        zf.writestr("assets/root-adb/busybox", busybox)
+    source.write_bytes(buf.getvalue())
+    kit = mt8167_step.load_kit_assets(source=source)
+    assert kit.shim == shim
+    assert kit.busybox == busybox
+    assert kit.manifest == manifest
+
+
+def test_load_kit_assets_rejects_bad_shim_sha(
+    *, tmp_path: pathlib.Path,
+) -> None:
+    source = tmp_path / "kit.zip"
+    buf = io.BytesIO()
+    manifest = {"slot_entry_sha256": "0" * 64}
+    with zipfile.ZipFile(buf, "w") as zf:
+        zf.writestr("assets/root-adb/manifest.json", json.dumps(manifest))
+        zf.writestr("assets/root-adb/slot-entry.bin", b"\xff")
+        zf.writestr("assets/root-adb/busybox", b"\x7fELF")
+    source.write_bytes(buf.getvalue())
+    with pytest.raises(FatalError, match="SHA-256 mismatch"):
+        mt8167_step.load_kit_assets(source=source)
+
+
+def test_load_kit_assets_rejects_non_elf_busybox(
+    *, tmp_path: pathlib.Path,
+) -> None:
+    shim = b"\xab"
+    source = tmp_path / "kit.zip"
+    buf = io.BytesIO()
+    manifest = {"slot_entry_sha256": hashlib.sha256(shim).hexdigest()}
+    with zipfile.ZipFile(buf, "w") as zf:
+        zf.writestr("assets/root-adb/manifest.json", json.dumps(manifest))
+        zf.writestr("assets/root-adb/slot-entry.bin", shim)
+        zf.writestr("assets/root-adb/busybox", b"not-elf")
+    source.write_bytes(buf.getvalue())
+    with pytest.raises(FatalError, match="not an ELF"):
+        mt8167_step.load_kit_assets(source=source)
+
+
+def test_erase_boot_slot_raises_on_no_confirm(
+    *, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(mt8167_step, "adb_shell", lambda **_: "")
+    with pytest.raises(FatalError, match=r"erase.*did not confirm"):
+        mt8167_step.erase_boot_slot(node="/dev/mtd1", slot="a")
+
+
+def test_nand_write_boot_raises_on_no_confirm(
+    *, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(mt8167_step, "adb_shell", lambda **_: "")
+    with pytest.raises(FatalError, match=r"nandwrite.*did not confirm"):
+        mt8167_step.nand_write_boot(
+            node="/dev/mtd1", remote="/tmp/boot.img", slot="a",
+        )
+
+
+def test_flush_boot_caches_raises_on_no_confirm(
+    *, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(mt8167_step, "adb_shell", lambda **_: "")
+    with pytest.raises(FatalError, match="cache flush did not confirm"):
+        mt8167_step.flush_boot_caches()
+
+
+def test_read_back_boot_md5_returns_hash(
+    *, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(
+        mt8167_step, "adb_shell",
+        lambda **_: "d41d8cd98f00b204e9800998ecf8427e  -\n",
+    )
+    result = mt8167_step.read_back_boot_md5(node="/dev/mtd1", size=100)
+    assert result == "d41d8cd98f00b204e9800998ecf8427e"
+
+
+def test_read_back_boot_md5_raises_on_truncated(
+    *, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(mt8167_step, "adb_shell", lambda **_: "abc")
+    with pytest.raises(FatalError, match="could not be read back"):
+        mt8167_step.read_back_boot_md5(node="/dev/mtd1", size=100)
+
+
+def test_write_boot_slot_full_flow(
+    *, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    image = b"\xaa" * 256
+    md5 = hashlib.md5(image, usedforsecurity=False).hexdigest()
+    steps: list[str] = []
+    monkeypatch.setattr(mt8167_step, "say", lambda **_: None)
+    monkeypatch.setattr(
+        mt8167_step, "mtd_table",
+        lambda: 'mtd1: 00f40000 00040000 "boot_b"',
+    )
+    monkeypatch.setattr(
+        mt8167_step, "mtd_partition", lambda **_: "/dev/mtd1",
+    )
+    monkeypatch.setattr(
+        mt8167_step, "push_boot_image",
+        lambda **_: steps.append("push"),
+    )
+    monkeypatch.setattr(
+        mt8167_step, "erase_boot_slot",
+        lambda **_: steps.append("erase"),
+    )
+    monkeypatch.setattr(
+        mt8167_step, "nand_write_boot",
+        lambda **_: steps.append("write"),
+    )
+    monkeypatch.setattr(
+        mt8167_step, "flush_boot_caches",
+        lambda: steps.append("flush"),
+    )
+    monkeypatch.setattr(
+        mt8167_step, "read_back_boot_md5",
+        lambda **_: md5,
+    )
+    mt8167_step.write_boot_slot(image=image, slot="b")
+    assert steps == ["push", "erase", "write", "flush"]
+
+
+def test_write_boot_slot_raises_on_mismatch(
+    *, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(mt8167_step, "say", lambda **_: None)
+    monkeypatch.setattr(
+        mt8167_step, "mtd_table",
+        lambda: 'mtd1: 00f40000 00040000 "boot_b"',
+    )
+    monkeypatch.setattr(
+        mt8167_step, "mtd_partition", lambda **_: "/dev/mtd1",
+    )
+    monkeypatch.setattr(mt8167_step, "push_boot_image", lambda **_: None)
+    monkeypatch.setattr(mt8167_step, "erase_boot_slot", lambda **_: None)
+    monkeypatch.setattr(mt8167_step, "nand_write_boot", lambda **_: None)
+    monkeypatch.setattr(mt8167_step, "flush_boot_caches", lambda: None)
+    monkeypatch.setattr(
+        mt8167_step, "read_back_boot_md5", lambda **_: "0" * 32,
+    )
+    with pytest.raises(FatalError, match="read-back mismatch"):
+        mt8167_step.write_boot_slot(image=b"\xaa", slot="b")
+
+
+def test_read_host_adb_key_reads_file(
+    *, monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path,
+) -> None:
+    key_data = b"QAAAALm/key_data== user@host\n"
+    android_dir = tmp_path / ".android"
+    android_dir.mkdir()
+    (android_dir / "adbkey.pub").write_bytes(key_data)
+    monkeypatch.setattr(mt8167_step.pathlib.Path, "home", lambda: tmp_path)
+    monkeypatch.setattr(
+        mt8167_step, "validate_adb_key", lambda raw: raw,
+    )
+    result = mt8167_step.read_host_adb_key()
+    assert result == key_data
+
+
+def test_read_host_adb_key_raises_when_missing(
+    *, monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path,
+) -> None:
+    monkeypatch.setattr(mt8167_step.pathlib.Path, "home", lambda: tmp_path)
+    with pytest.raises(FatalError, match="no ADB public key"):
+        mt8167_step.read_host_adb_key()
