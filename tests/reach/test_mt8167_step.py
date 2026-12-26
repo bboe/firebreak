@@ -63,6 +63,7 @@ def arm_enabled(
     monkeypatch.setattr(mt8167_step, "say", lambda **_: None)
     monkeypatch.setattr(mt8167_step, "stage_recovery", lambda **_: None)
     monkeypatch.setattr(mt8167_step, "ensure_bootchain", lambda **_: None)
+    monkeypatch.setattr(mt8167_step, "power_off", lambda: None)
     return FakeFastboot()
 
 
@@ -141,7 +142,7 @@ def test_enabled_flag_defaults_false() -> None:
     assert mt8167_step.ENABLED is False
 
 
-def test_enabled_step_dispatches_stage_then_ensure(
+def test_enabled_step_dispatches_stage_ensure_poweroff(
     *, monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path
 ) -> None:
     source = tmp_path / "kit"
@@ -155,6 +156,10 @@ def test_enabled_step_dispatches_stage_then_ensure(
         mt8167_step, "ensure_bootchain",
         lambda **_: called.append("ensure"),
     )
+    monkeypatch.setattr(
+        mt8167_step, "power_off",
+        lambda: called.append("power_off"),
+    )
     arm(monkeypatch=monkeypatch, values=STOCK)
     monkeypatch.setattr(mt8167_step, "ENABLED", True)
     monkeypatch.setattr(mt8167_step, "say", lambda **_: None)
@@ -162,7 +167,7 @@ def test_enabled_step_dispatches_stage_then_ensure(
         phase=0, source=source, unlock=doebrite.ECHO_MT8167_V1_0_3,
     )
     assert result is True
-    assert called == ["stage", "ensure"]
+    assert called == ["stage", "ensure", "power_off"]
 
 
 def test_write_root_adb_slot_is_not_yet_implemented(
@@ -494,3 +499,154 @@ def test_build_tee1_falls_back_to_dummy_meid(
         donor_preloader=b"\x00" * 1024, tee1_backup=b"\x00" * 0x500000,
     )
     assert captured[0]["config"]["meid"] == mt8167_step.DUMMY_MEID
+
+
+def test_power_off_syncs_and_waits_for_disconnect(
+    *, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    commands: list[str] = []
+    disconnect_after = 2
+
+    def fake_adb_shell(*, command: str, timeout: float = 300) -> str:  # ruff: ignore[unused-function-argument]
+        commands.append(command)
+        return ""
+
+    call_count = 0
+
+    def fake_adb_state() -> str:
+        nonlocal call_count
+        call_count += 1
+        if call_count >= disconnect_after:
+            return ""
+        return "recovery"
+
+    monkeypatch.setattr(mt8167_step, "adb_shell", fake_adb_shell)
+    monkeypatch.setattr(mt8167_step, "adb_state", fake_adb_state)
+    monkeypatch.setattr(mt8167_step, "say", lambda **_: None)
+    mt8167_step.power_off()
+    assert commands[0] == "sync"
+    assert commands[1] == "poweroff -f || reboot -p"
+
+
+def test_power_off_handles_immediate_disconnect(
+    *, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def raise_on_poweroff(*, command: str, timeout: float = 300) -> str:  # ruff: ignore[unused-function-argument]
+        if "poweroff" in command:
+            message = "gone"
+            raise OSError(message)
+        return ""
+
+    monkeypatch.setattr(mt8167_step, "adb_shell", raise_on_poweroff)
+    monkeypatch.setattr(mt8167_step, "adb_state", lambda: "")
+    monkeypatch.setattr(mt8167_step, "say", lambda **_: None)
+    mt8167_step.power_off()
+
+
+def test_power_off_raises_on_timeout(
+    *, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(mt8167_step, "adb_shell", lambda **_: "")
+    monkeypatch.setattr(mt8167_step, "adb_state", lambda: "recovery")
+    monkeypatch.setattr(mt8167_step, "say", lambda **_: None)
+    monkeypatch.setattr(mt8167_step, "DISCONNECT_TIMEOUT", 0)
+    with pytest.raises(FatalError, match="still responds"):
+        mt8167_step.power_off()
+
+
+def test_activate_slot_crumpet(*, monkeypatch: pytest.MonkeyPatch) -> None:
+    commands: list[str] = []
+
+    def fake_adb_shell(*, command: str, timeout: float = 300) -> str:  # ruff: ignore[unused-function-argument]
+        commands.append(command)
+        if command == mt8167_step.ACTIVE_SLOT_SCRIPT:
+            return "b"
+        return ""
+
+    monkeypatch.setattr(mt8167_step, "adb_shell", fake_adb_shell)
+    monkeypatch.setattr(mt8167_step, "say", lambda **_: None)
+    monkeypatch.setattr(
+        mt8167_step, "mtd_table", lambda: 'mtd0: 00200000 00040000 "misc"',
+    )
+    monkeypatch.setattr(mt8167_step, "mtd_partition", lambda **_: "/dev/mtd0")
+    mt8167_step.activate_slot(slot="b", device_name="crumpet")
+    assert any("bcb-activate" in c for c in commands)
+    assert not any("bcb-success" in c for c in commands)
+    assert commands[-1] == mt8167_step.ACTIVE_SLOT_SCRIPT
+
+
+def test_activate_slot_doebrite_marks_success(
+    *, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    commands: list[str] = []
+
+    def fake_adb_shell(*, command: str, timeout: float = 300) -> str:  # ruff: ignore[unused-function-argument]
+        commands.append(command)
+        if "bcb-status" in command:
+            return "slot_a=C1 slot_b=C1"
+        if command == mt8167_step.ACTIVE_SLOT_SCRIPT:
+            return "a"
+        return ""
+
+    monkeypatch.setattr(mt8167_step, "adb_shell", fake_adb_shell)
+    monkeypatch.setattr(mt8167_step, "say", lambda **_: None)
+    monkeypatch.setattr(
+        mt8167_step, "mtd_table", lambda: 'mtd0: 00200000 00040000 "misc"',
+    )
+    monkeypatch.setattr(mt8167_step, "mtd_partition", lambda **_: "/dev/mtd0")
+    mt8167_step.activate_slot(slot="a", device_name="doebrite")
+    success_cmds = [c for c in commands if "bcb-success" in c]
+    assert len(success_cmds) == 2
+    assert any("bcb-status" in c for c in commands)
+
+
+def test_activate_slot_rejects_invalid_slot(
+    *, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(mt8167_step, "say", lambda **_: None)
+    with pytest.raises(FatalError, match="invalid target slot"):
+        mt8167_step.activate_slot(slot="c", device_name="crumpet")
+
+
+def test_activate_slot_fails_on_mismatch(
+    *, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(mt8167_step, "adb_shell", lambda **_: "a")
+    monkeypatch.setattr(mt8167_step, "say", lambda **_: None)
+    monkeypatch.setattr(
+        mt8167_step, "mtd_table", lambda: 'mtd0: 00200000 00040000 "misc"',
+    )
+    monkeypatch.setattr(mt8167_step, "mtd_partition", lambda **_: "/dev/mtd0")
+    with pytest.raises(FatalError, match="slot activation failed"):
+        mt8167_step.activate_slot(slot="b", device_name="crumpet")
+
+
+def test_activate_slot_doebrite_fails_without_success_bits(
+    *, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def fake_adb_shell(*, command: str, timeout: float = 300) -> str:  # ruff: ignore[unused-function-argument]
+        if "bcb-status" in command:
+            return "slot_a=41 slot_b=41"
+        return ""
+
+    monkeypatch.setattr(mt8167_step, "adb_shell", fake_adb_shell)
+    monkeypatch.setattr(mt8167_step, "say", lambda **_: None)
+    monkeypatch.setattr(
+        mt8167_step, "mtd_table", lambda: 'mtd0: 00200000 00040000 "misc"',
+    )
+    monkeypatch.setattr(mt8167_step, "mtd_partition", lambda **_: "/dev/mtd0")
+    with pytest.raises(FatalError, match="success bits not set"):
+        mt8167_step.activate_slot(slot="a", device_name="doebrite")
+
+
+def test_parse_bcb_status_extracts_values() -> None:
+    slot_a, slot_b = mt8167_step.parse_bcb_status(
+        status="slot_a=C1 slot_b=81",
+    )
+    assert slot_a == 0xC1
+    assert slot_b == 0x81
+
+
+def test_parse_bcb_status_rejects_garbage() -> None:
+    with pytest.raises(FatalError, match="cannot parse BCB status"):
+        mt8167_step.parse_bcb_status(status="nonsense")

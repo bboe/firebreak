@@ -4,8 +4,10 @@ import contextlib
 import hashlib
 import http.client
 import json
+import re
 import struct
 import subprocess
+import time
 import urllib.request
 import zipfile
 from typing import TYPE_CHECKING
@@ -20,8 +22,14 @@ from firebreak.formats.mt8167.bootchain import (
 )
 from firebreak.formats.mt8167.bundle import recovery_bundle
 from firebreak.formats.mt8167.firmware import mtd_partition
-from firebreak.plugin import EnsureBootchain, StageRamRecovery, WriteRootAdbSlot
-from firebreak.reach.host import getvar, in_fastboot, run
+from firebreak.plugin import (
+    ActivateSlot,
+    EnsureBootchain,
+    PowerOff,
+    StageRamRecovery,
+    WriteRootAdbSlot,
+)
+from firebreak.reach.host import adb_shell, adb_state, getvar, in_fastboot, run
 from firebreak.reach.mt8167_data import (
     BOOT0_NAME,
     BOOT0_SIZE,
@@ -39,16 +47,47 @@ if TYPE_CHECKING:
 
     from firebreak.plugin import OtaComponent, Unlock
 
+ACTIVE_SLOT_SCRIPT = "/sbin/crumpet-active-slot.sh"
+BCB_HELPER = "/sbin/crumpet-rollback-mtd"
+BCB_SUCCESS_MASK = 0x80
 CDN_BASE = "https://d1s31zyz7dcc2d.cloudfront.net/"
+DISCONNECT_TIMEOUT = 45
 DUMMY_MEID = b"EchoMuseDummyID1"
 ENABLED = False
 FASTBOOT_PRODUCTS = {"crumpet": "OKAYCRUMPET", "doebrite": "OKAYDOEBRITE"}
+MISC_NAME = "misc"
+MISC_SIZE = 0x200000
 MTK_HEADER = 0x200
 MTK_MAGIC = b"\x88\x16\x88\x58"
 OTA_TIMEOUT = 600
+POWEROFF_TIMEOUT = 15
 RAMDISK = "crumpet-initramfs.cpio.gz"
 RAMDISK_SHA = "b0be44adffbc4d0b33eaeed186e16eda324fd08b3b6191d45a058220595f1191"
 RECOVERY_TIMEOUT = 180
+
+
+def activate_slot(*, slot: str, device_name: str) -> None:
+    if slot not in {"a", "b"}:
+        raise FatalError(message=f"invalid target slot: {slot!r}")
+    say(text=f"activating slot {slot}")
+    table = mtd_table()
+    misc = mtd_partition(name=MISC_NAME, size=MISC_SIZE, table=table)
+    adb_shell(command=f"{BCB_HELPER} bcb-activate {misc} {slot}")
+    if device_name == "doebrite":
+        other = "b" if slot == "a" else "a"
+        adb_shell(command=f"{BCB_HELPER} bcb-success {misc} {slot}")
+        adb_shell(command=f"{BCB_HELPER} bcb-success {misc} {other}")
+        status = adb_shell(command=f"{BCB_HELPER} bcb-status {misc}")
+        slot_a, slot_b = parse_bcb_status(status=status)
+        if not (slot_a & BCB_SUCCESS_MASK and slot_b & BCB_SUCCESS_MASK):
+            raise FatalError(
+                message=f"BCB success bits not set: a={slot_a:#04x} b={slot_b:#04x}"
+            )
+    result = adb_shell(command=ACTIVE_SLOT_SCRIPT)
+    if result != slot:
+        raise FatalError(
+            message=f"slot activation failed: expected {slot!r}, got {result!r}"
+        )
 
 
 def build_tee1(
@@ -216,11 +255,18 @@ def mt8167_step(*, phase: int, source: pathlib.Path, unlock: Unlock) -> bool:
     current = passes[phase]
     kernel_step = next(s for s in current if isinstance(s, StageRamRecovery))
     stage_recovery(component=kernel_step.kernel, source=source, unlock=unlock)
+    target_slot: str | None = None
     for step in current:
         if isinstance(step, EnsureBootchain):
             ensure_bootchain(source=source, work=work)
         elif isinstance(step, WriteRootAdbSlot):
             raise FatalError(message="WriteRootAdbSlot is not yet implemented")
+        elif isinstance(step, ActivateSlot):
+            if target_slot is None:
+                raise FatalError(message="no slot was written")
+            activate_slot(slot=target_slot, device_name=unlock.device.name)
+        elif isinstance(step, PowerOff):
+            power_off()
     return True
 
 
@@ -250,6 +296,31 @@ def ota_member(
     raise FatalError(
         message=f"the OTA has no member from {', '.join(candidates)}"
     )
+
+
+def parse_bcb_status(*, status: str) -> tuple[int, int]:
+    match = re.search(
+        r"\bslot_a=([0-9a-fA-F]{2})\s+slot_b=([0-9a-fA-F]{2})\b", status,
+    )
+    if not match:
+        raise FatalError(message=f"cannot parse BCB status: {status!r}")
+    return int(match.group(1), 16), int(match.group(2), 16)
+
+
+def power_off() -> None:
+    say(text="syncing and powering off")
+    adb_shell(command="sync")
+    with contextlib.suppress(OSError, subprocess.TimeoutExpired, FatalError):
+        adb_shell(command="poweroff -f || reboot -p", timeout=POWEROFF_TIMEOUT)
+    deadline = time.monotonic() + DISCONNECT_TIMEOUT
+    while time.monotonic() < deadline:
+        try:
+            if not adb_state():
+                return
+        except (OSError, subprocess.TimeoutExpired):
+            return
+        time.sleep(1)
+    raise FatalError(message="the recovery still responds after poweroff")
 
 
 def stage_recovery(
