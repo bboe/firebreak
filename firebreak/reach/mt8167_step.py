@@ -12,6 +12,7 @@ if TYPE_CHECKING:
 
     from firebreak.plugin import Unlock
 
+ENABLED = False
 FASTBOOT_PRODUCTS = {"crumpet": "OKAYCRUMPET", "doebrite": "OKAYDOEBRITE"}
 
 
@@ -59,9 +60,58 @@ def mt8167_step(*, phase: int, source: pathlib.Path, unlock: Unlock) -> bool:
         text=f"The {title()} is a stock {unlock.device.title} in fastboot, ready for"
         f" {unlock.name}{note}: {steps}."
     )
-    raise FatalError(
-        message=not_enabled(source=source, unlock=unlock),
+    if not ENABLED:
+        raise FatalError(
+            message=not_enabled(source=source, unlock=unlock),
+        )
+    return execute(source=source, unlock=unlock)
+
+
+def execute(*, source: pathlib.Path, unlock: Unlock) -> bool:
+    from firebreak.formats.mt8167.bootchain import (  # ruff: ignore[import-outside-top-level]
+        DUMMY_MEID,
+        firmware_bridge,
+        oem_code_from_boot0,
+        tee1_candidate,
     )
+    from firebreak.reach.mt8167_data import collect  # ruff: ignore[import-outside-top-level]
+    from firebreak.reach.mt8167_transport import attach  # ruff: ignore[import-outside-top-level]
+    from firebreak.reach.mt8167_write import prepare_write, write_tee1  # ruff: ignore[import-outside-top-level]
+
+    work = source.parent / "mt8167-work"
+    say(text="booting the RAM recovery over fastboot")
+    fb = attach()
+    fb.ensure(board=unlock.device.name, bundle_size=0)
+    fb.close()
+    say(text="capturing device data from the RAM recovery")
+    data = collect(work=work)
+    say(text="building the TEE1 bootchain candidate")
+    boot0 = (work / "boot0.bin").read_bytes()
+    oem = oem_code_from_boot0(boot0=boot0)
+    bridge = firmware_bridge()
+    meid = data.meid if data.meid is not None else DUMMY_MEID
+    config: dict[str, object] = {
+        "dtb": data.reference_fdt,
+        "bridge": bridge,
+        "meid": meid,
+        "oem": oem,
+        "donor": (work / "donor-preloader.bin").read_bytes(),
+        "initrd_end_offset": 0x104,
+    }
+    tee1_backup = (work / "tee1-backup.bin").read_bytes()
+    donor_pre = (work / "donor-preloader.bin").read_bytes()
+    donor_atf = (work / "donor-atf.bin").read_bytes()
+    tee1, manifest = tee1_candidate(
+        config=config,
+        tee1_backup=tee1_backup,
+        donor_preloader=donor_pre,
+        donor_atf=donor_atf,
+    )
+    say(text=f"TEE1 built: {manifest['full_tee1_sha256'][:16]}…")
+    image, md5 = prepare_write(tee1=tee1, work=work)
+    write_tee1(image=image, image_md5=md5)
+    say(text="TEE1 written and verified; reboot to complete")
+    return True
 
 
 def not_enabled(*, source: pathlib.Path, unlock: Unlock) -> str:

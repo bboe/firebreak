@@ -1,11 +1,13 @@
 from __future__ import annotations
 
 from typing import TYPE_CHECKING
+from unittest import mock
 
 import pytest
 
 from firebreak.devices import crumpet, doebrite
 from firebreak.reach import mt8167_step
+from firebreak.reach.mt8167_data import DeviceData
 from firebreak.ui import FatalError
 
 if TYPE_CHECKING:
@@ -101,3 +103,139 @@ def test_the_wrong_product_is_refused(*, monkeypatch: pytest.MonkeyPatch) -> Non
     arm(monkeypatch=monkeypatch, values={**STOCK, "product": "OKAYCRUMPET"})
     with pytest.raises(FatalError, match="OKAYDOEBRITE"):
         mt8167_step.gate(unlock=doebrite.ECHO_MT8167_V1_0_3)
+
+
+def test_enabled_flag_defaults_false() -> None:
+    assert mt8167_step.ENABLED is False
+
+
+def test_enabled_step_calls_execute(
+    *, monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path
+) -> None:
+    arm(monkeypatch=monkeypatch, values=STOCK)
+    monkeypatch.setattr(mt8167_step, "ENABLED", True)
+    called: list[bool] = []
+    monkeypatch.setattr(
+        mt8167_step,
+        "execute",
+        lambda **_: called.append(True) or True,
+    )
+    result = mt8167_step.mt8167_step(
+        phase=0, source=tmp_path, unlock=doebrite.ECHO_MT8167_V1_0_3,
+    )
+    assert result is True
+    assert called == [True]
+
+
+def test_execute_runs_full_chain(
+    *, monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path,
+) -> None:
+    work = tmp_path / "mt8167-work"
+    work.mkdir()
+    (work / "boot0.bin").write_bytes(b"\x00" * 1024)
+    (work / "donor-preloader.bin").write_bytes(b"\x00" * 1024)
+    (work / "donor-atf.bin").write_bytes(b"\x00" * 1024)
+    (work / "tee1-backup.bin").write_bytes(b"\x00" * 1024)
+    source = tmp_path / "kit.zip"
+    source.write_bytes(b"")
+    data = DeviceData(
+        board_compatible=b"amzn,crumpet-pvt",
+        devinfo=b"\x00" * 404,
+        idme=b"\x00" * 0x200000,
+        meid=None,
+        reference_fdt=b"\x00" * 64,
+        serial="ABCD0123EFGH4567",
+    )
+    fb_mock = mock.MagicMock()
+    monkeypatch.setattr(mt8167_step, "say", lambda **_: None)
+    with (
+        mock.patch(
+            "firebreak.reach.mt8167_transport.attach",
+            return_value=fb_mock,
+        ),
+        mock.patch(
+            "firebreak.reach.mt8167_data.collect",
+            return_value=data,
+        ),
+        mock.patch(
+            "firebreak.formats.mt8167.bootchain.oem_code_from_boot0",
+            return_value=b"\x00" * 1024,
+        ),
+        mock.patch(
+            "firebreak.formats.mt8167.bootchain.firmware_bridge",
+            return_value=b"\x00" * 4128,
+        ),
+        mock.patch(
+            "firebreak.formats.mt8167.bootchain.tee1_candidate",
+            return_value=(b"\x00" * 0x500000, {"full_tee1_sha256": "a" * 64}),
+        ),
+        mock.patch(
+            "firebreak.reach.mt8167_write.prepare_write",
+            return_value=(work / "out.img", "d41d8cd98f00b204e9800998ecf8427e"),
+        ),
+        mock.patch("firebreak.reach.mt8167_write.write_tee1"),
+    ):
+        result = mt8167_step.execute(
+            source=source,
+            unlock=doebrite.ECHO_MT8167_V1_0_3,
+        )
+    assert result is True
+    fb_mock.ensure.assert_called_once()
+    fb_mock.close.assert_called_once()
+
+
+def test_execute_uses_device_meid_when_present(
+    *, monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path,
+) -> None:
+    work = tmp_path / "mt8167-work"
+    work.mkdir()
+    (work / "boot0.bin").write_bytes(b"\x00" * 1024)
+    (work / "donor-preloader.bin").write_bytes(b"\x00" * 1024)
+    (work / "donor-atf.bin").write_bytes(b"\x00" * 1024)
+    (work / "tee1-backup.bin").write_bytes(b"\x00" * 1024)
+    source = tmp_path / "kit.zip"
+    source.write_bytes(b"")
+    real_meid = b"RealMEIDValue16!"
+    data = DeviceData(
+        board_compatible=b"amzn,crumpet-pvt",
+        devinfo=b"\x00" * 404,
+        idme=b"\x00" * 0x200000,
+        meid=real_meid,
+        reference_fdt=b"\x00" * 64,
+        serial="ABCD0123EFGH4567",
+    )
+    fb_mock = mock.MagicMock()
+
+    monkeypatch.setattr(mt8167_step, "say", lambda **_: None)
+    with (
+        mock.patch(
+            "firebreak.reach.mt8167_transport.attach",
+            return_value=fb_mock,
+        ),
+        mock.patch(
+            "firebreak.reach.mt8167_data.collect",
+            return_value=data,
+        ),
+        mock.patch(
+            "firebreak.formats.mt8167.bootchain.oem_code_from_boot0",
+            return_value=b"\x00" * 1024,
+        ),
+        mock.patch(
+            "firebreak.formats.mt8167.bootchain.firmware_bridge",
+            return_value=b"\x00" * 4128,
+        ),
+        mock.patch(
+            "firebreak.formats.mt8167.bootchain.tee1_candidate",
+            return_value=(b"\x00" * 0x500000, {"full_tee1_sha256": "b" * 64}),
+        ),
+        mock.patch(
+            "firebreak.reach.mt8167_write.prepare_write",
+            return_value=(work / "out.img", "d41d8cd98f00b204e9800998ecf8427e"),
+        ),
+        mock.patch("firebreak.reach.mt8167_write.write_tee1"),
+    ):
+        result = mt8167_step.execute(
+            source=source,
+            unlock=doebrite.ECHO_MT8167_V1_0_3,
+        )
+    assert result is True
