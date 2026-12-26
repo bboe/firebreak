@@ -4,7 +4,16 @@ import contextlib
 import subprocess
 from typing import TYPE_CHECKING
 
+from firebreak.formats.mt8167.bootchain import (
+    DUMMY_MEID,
+    firmware_bridge,
+    oem_code_from_boot0,
+    tee1_candidate,
+)
 from firebreak.reach.host import getvar, in_fastboot
+from firebreak.reach.mt8167_data import DeviceData, collect
+from firebreak.reach.mt8167_transport import attach
+from firebreak.reach.mt8167_write import prepare_write, write_tee1
 from firebreak.ui import FatalError, again, say, title
 
 if TYPE_CHECKING:
@@ -51,6 +60,27 @@ def gate(*, unlock: Unlock) -> None:
         )
 
 
+def build_tee1(
+    *, data: DeviceData, work: pathlib.Path,
+) -> tuple[bytes, dict[str, object]]:
+    config: dict[str, object] = {
+        "dtb": data.reference_fdt,
+        "bridge": firmware_bridge(),
+        "meid": data.meid if data.meid is not None else DUMMY_MEID,
+        "oem": oem_code_from_boot0(
+            boot0=(work / "boot0.bin").read_bytes(),
+        ),
+        "donor": (work / "donor-preloader.bin").read_bytes(),
+        "initrd_end_offset": 0x104,
+    }
+    return tee1_candidate(
+        config=config,
+        tee1_backup=(work / "tee1-backup.bin").read_bytes(),
+        donor_preloader=(work / "donor-preloader.bin").read_bytes(),
+        donor_atf=(work / "donor-atf.bin").read_bytes(),
+    )
+
+
 def mt8167_step(*, phase: int, source: pathlib.Path, unlock: Unlock) -> bool:
     gate(unlock=unlock)
     passes = unlock.passes
@@ -64,20 +94,6 @@ def mt8167_step(*, phase: int, source: pathlib.Path, unlock: Unlock) -> bool:
         raise FatalError(
             message=not_enabled(source=source, unlock=unlock),
         )
-    return execute(source=source, unlock=unlock)
-
-
-def execute(*, source: pathlib.Path, unlock: Unlock) -> bool:
-    from firebreak.formats.mt8167.bootchain import (  # ruff: ignore[import-outside-top-level]
-        DUMMY_MEID,
-        firmware_bridge,
-        oem_code_from_boot0,
-        tee1_candidate,
-    )
-    from firebreak.reach.mt8167_data import collect  # ruff: ignore[import-outside-top-level]
-    from firebreak.reach.mt8167_transport import attach  # ruff: ignore[import-outside-top-level]
-    from firebreak.reach.mt8167_write import prepare_write, write_tee1  # ruff: ignore[import-outside-top-level]
-
     work = source.parent / "mt8167-work"
     say(text="booting the RAM recovery over fastboot")
     fb = attach()
@@ -86,27 +102,7 @@ def execute(*, source: pathlib.Path, unlock: Unlock) -> bool:
     say(text="capturing device data from the RAM recovery")
     data = collect(work=work)
     say(text="building the TEE1 bootchain candidate")
-    boot0 = (work / "boot0.bin").read_bytes()
-    oem = oem_code_from_boot0(boot0=boot0)
-    bridge = firmware_bridge()
-    meid = data.meid if data.meid is not None else DUMMY_MEID
-    config: dict[str, object] = {
-        "dtb": data.reference_fdt,
-        "bridge": bridge,
-        "meid": meid,
-        "oem": oem,
-        "donor": (work / "donor-preloader.bin").read_bytes(),
-        "initrd_end_offset": 0x104,
-    }
-    tee1_backup = (work / "tee1-backup.bin").read_bytes()
-    donor_pre = (work / "donor-preloader.bin").read_bytes()
-    donor_atf = (work / "donor-atf.bin").read_bytes()
-    tee1, manifest = tee1_candidate(
-        config=config,
-        tee1_backup=tee1_backup,
-        donor_preloader=donor_pre,
-        donor_atf=donor_atf,
-    )
+    tee1, manifest = build_tee1(data=data, work=work)
     say(text=f"TEE1 built: {manifest['full_tee1_sha256'][:16]}…")
     image, md5 = prepare_write(tee1=tee1, work=work)
     write_tee1(image=image, image_md5=md5)
