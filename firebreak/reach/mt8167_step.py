@@ -28,6 +28,7 @@ from firebreak.formats.mt8167.bootchain import (
     tee1_candidate,
 )
 from firebreak.formats.mt8167.bundle import STAGE_ENTRY_THUMB, recovery_bundle
+from firebreak.formats.mt8167.doebrite_gpt import is_gpt_64m, patch_gpt_64m
 from firebreak.formats.mt8167.doebrite_wrap import wrap_boot_image
 from firebreak.formats.mt8167.firmware import mtd_partition
 from firebreak.formats.mt8167.ota import extract_partition
@@ -207,6 +208,39 @@ def ensure_bootchain(  # ruff: ignore[too-many-locals]
     say(text="bootchain written and verified")
 
 
+def expand_boot_slots(*, work: pathlib.Path) -> None:
+    say(text="reading boot0 from NAND")
+    table = mtd_table()
+    boot0_node = mtd_partition(name=BOOT0_NAME, size=BOOT0_SIZE, table=table)
+    boot0 = read_nand(node=boot0_node, size=BOOT0_SIZE)
+    save_backup(data=boot0, name=BOOT0_NAME, work=work)
+    misc = mtd_partition(name=MISC_NAME, size=MISC_SIZE, table=table)
+    if is_gpt_64m(boot0):
+        say(text="boot slots are already 64 MiB")
+    else:
+        say(text="expanding the boot slots to 64 MiB")
+        patched = patch_gpt_64m(boot0)
+        local = work / f"{BOOT0_NAME}-gpt64.img"
+        local.write_bytes(patched)
+        nand_write_blocks(
+            data=patched,
+            helper=BCB_HELPER,
+            local=local,
+            name=BOOT0_NAME,
+            node=boot0_node,
+        )
+        flush_caches()
+        verify_full(
+            helper=BCB_HELPER,
+            name=BOOT0_NAME,
+            node=boot0_node,
+            sha256=hashlib.sha256(patched).hexdigest(),
+            size=len(patched),
+        )
+    repair_bcb(misc=misc)
+    say(text="boot slots expanded and BCB repaired")
+
+
 def extract_kernel(*, component: OtaComponent) -> bytes:
     ota = fetch_ota(md5=component.ota_md5, url=CDN_BASE + component.ota_path)
     boot = extract_partition(name="boot", ota_path=str(ota))
@@ -341,7 +375,10 @@ def mt8167_step(*, phase: int, source: pathlib.Path, unlock: Unlock) -> bool:
     target_slot: str | None = None
     for step in current:
         if isinstance(step, EnsureBootchain):
-            ensure_bootchain(source=source, work=work)
+            if unlock.device.name == "doebrite":
+                expand_boot_slots(work=work)
+            else:
+                ensure_bootchain(source=source, work=work)
         elif isinstance(step, WriteRootAdbSlot):
             target_slot = write_root_adb_slot(
                 device_name=unlock.device.name,
@@ -455,6 +492,22 @@ def read_system_files(*, slot: str) -> dict[str, bytes]:
             files[rel] = read_binary(source=f"{SYSTEM_MOUNT}/{rel}")
     adb_shell(command=f"umount {SYSTEM_MOUNT}")
     return files
+
+
+def repair_bcb(*, misc: str) -> None:
+    status = adb_shell(command=f"{BCB_HELPER} bcb-status {misc}")
+    slot_a, slot_b = parse_bcb_status(status=status)
+    if slot_a & BCB_SUCCESS_MASK and slot_b & BCB_SUCCESS_MASK:
+        return
+    say(text="repairing the BCB success bits")
+    adb_shell(command=f"{BCB_HELPER} bcb-success {misc} a")
+    adb_shell(command=f"{BCB_HELPER} bcb-success {misc} b")
+    status = adb_shell(command=f"{BCB_HELPER} bcb-status {misc}")
+    slot_a, slot_b = parse_bcb_status(status=status)
+    if not (slot_a & BCB_SUCCESS_MASK and slot_b & BCB_SUCCESS_MASK):
+        raise FatalError(
+            message=f"BCB success bits not set: a={slot_a:#04x} b={slot_b:#04x}"
+        )
 
 
 def stage_recovery(

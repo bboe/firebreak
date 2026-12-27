@@ -49,6 +49,44 @@ class FakeFastboot:
         return []
 
 
+def _arm_expand(
+    *,
+    monkeypatch: pytest.MonkeyPatch,
+    sixtyfour: bool,
+    status: list[str],
+) -> dict[str, object]:
+    captured: dict[str, object] = {"commands": [], "verified": None, "written": None}
+    boot0 = b"\x7f" * mt8167_step.BOOT0_SIZE
+
+    def fake_adb_shell(*, command: str, timeout: float = 300) -> str:  # ruff: ignore[unused-function-argument]
+        captured["commands"].append(command)
+        if "bcb-status" in command:
+            return status.pop(0)
+        return ""
+
+    monkeypatch.setattr(mt8167_step, "say", lambda **_: None)
+    monkeypatch.setattr(mt8167_step, "adb_shell", fake_adb_shell)
+    monkeypatch.setattr(mt8167_step, "mtd_table", lambda: "table")
+    monkeypatch.setattr(mt8167_step, "mtd_partition", lambda **_: "/dev/mtd0")
+    monkeypatch.setattr(mt8167_step, "read_nand", lambda **_: boot0)
+    monkeypatch.setattr(mt8167_step, "save_backup", lambda **_: None)
+    monkeypatch.setattr(mt8167_step, "is_gpt_64m", lambda _: sixtyfour)
+    monkeypatch.setattr(
+        mt8167_step, "patch_gpt_64m", lambda _: b"\xee" * mt8167_step.BOOT0_SIZE
+    )
+    monkeypatch.setattr(mt8167_step, "flush_caches", lambda: None)
+
+    def fake_write(*, data: bytes, **_: object) -> None:
+        captured["written"] = data
+
+    def fake_verify(*, size: int, **_: object) -> None:
+        captured["verified"] = size
+
+    monkeypatch.setattr(mt8167_step, "nand_write_blocks", fake_write)
+    monkeypatch.setattr(mt8167_step, "verify_full", fake_verify)
+    return captured
+
+
 def _crau_manifest(block_size: int, partitions: list[bytes]) -> bytes:
     out = _proto_field(
         ota_mod.MANIFEST_FIELD_BLOCK_SIZE, ota_mod.WIRE_VARINT, block_size
@@ -525,8 +563,8 @@ def test_enabled_step_dispatches_stage_ensure_poweroff(
     )
     monkeypatch.setattr(
         mt8167_step,
-        "ensure_bootchain",
-        lambda **_: called.append("ensure"),
+        "expand_boot_slots",
+        lambda **_: called.append("expand"),
     )
     monkeypatch.setattr(
         mt8167_step,
@@ -542,7 +580,7 @@ def test_enabled_step_dispatches_stage_ensure_poweroff(
         unlock=doebrite.ECHO_MT8167_V1_0_3,
     )
     assert result is True
-    assert called == ["stage", "ensure", "power_off"]
+    assert called == ["stage", "expand", "power_off"]
 
 
 def test_ensure_bootchain_reads_nand_and_writes_bootchain(
@@ -615,6 +653,53 @@ def test_ensure_bootchain_reads_nand_and_writes_bootchain(
     assert written == [True]
     assert "brhgptpl_0" in backups
     assert "tee1" in backups
+
+
+def test_expand_boot_slots_patches_and_verifies(
+    *, monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path
+) -> None:
+    captured = _arm_expand(
+        monkeypatch=monkeypatch, sixtyfour=False, status=["slot_a=C1 slot_b=C1"]
+    )
+    mt8167_step.expand_boot_slots(work=tmp_path)
+    assert captured["written"] == b"\xee" * mt8167_step.BOOT0_SIZE
+    assert captured["verified"] == mt8167_step.BOOT0_SIZE
+    assert not any("bcb-success" in c for c in captured["commands"])
+
+
+def test_expand_boot_slots_raises_when_repair_fails(
+    *, monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path
+) -> None:
+    _arm_expand(
+        monkeypatch=monkeypatch,
+        sixtyfour=True,
+        status=["slot_a=41 slot_b=41", "slot_a=41 slot_b=41"],
+    )
+    with pytest.raises(FatalError, match="success bits not set"):
+        mt8167_step.expand_boot_slots(work=tmp_path)
+
+
+def test_expand_boot_slots_repairs_unset_bcb(
+    *, monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path
+) -> None:
+    captured = _arm_expand(
+        monkeypatch=monkeypatch,
+        sixtyfour=True,
+        status=["slot_a=41 slot_b=41", "slot_a=C1 slot_b=C1"],
+    )
+    mt8167_step.expand_boot_slots(work=tmp_path)
+    assert len([c for c in captured["commands"] if "bcb-success" in c]) == 2
+
+
+def test_expand_boot_slots_skips_when_already_64m(
+    *, monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path
+) -> None:
+    captured = _arm_expand(
+        monkeypatch=monkeypatch, sixtyfour=True, status=["slot_a=C1 slot_b=C1"]
+    )
+    mt8167_step.expand_boot_slots(work=tmp_path)
+    assert captured["written"] is None
+    assert captured["verified"] is None
 
 
 def test_extract_kernel_parses_mtk_boot_img(
