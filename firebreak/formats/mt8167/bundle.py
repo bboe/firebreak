@@ -7,13 +7,26 @@ import struct
 
 from firebreak.ui import FatalError
 
+ATAG_PLACEHOLDER = b"\xa7" * 1024
 BOARD_IDENTITY = {
     "crumpet": (b"amzn,crumpet-pvt\0", b"Amazon Crumpet DVT\0"),
     "doebrite": (b"amzn,doebrite-pvt\0", b"Amazon Doebrite Dvt\0"),
 }
+CAPTURE_FDT_CAP = 0xF000
+CAPTURE_PREFIX = 8 + 404 + 4
+CAPTURE_SIZE = CAPTURE_PREFIX + CAPTURE_FDT_CAP
+CAPTURE_STAGE_SHA256 = (
+    "fbe1e06fb35b5e11b4746d91bbd8b40847c7e4f5a8e41e3f51006f2d2dfee571"
+)
 COMMAND_LINE_SIZE = 512
 CPIO_HEADER_SIZE = 110
+DEST_MOVT_OFF = 0xC08
+DEST_MOVW_OFF = 0xC04
+DEVINFO_MOVT_OFF = 0xC10
+DEVINFO_MOVW_OFF = 0xC0C
+DEVINFO_PLACEHOLDER = b"\xa6" * 404
 DUMMY_ADDR = 0x44000000
+FDT_ADDR = 0x45980000
 FDT_BEGIN_NODE = 1
 FDT_END = 9
 FDT_END_NODE = 2
@@ -23,6 +36,10 @@ FDT_OFF = 0x980000
 FDT_PROP = 3
 KERNEL_ADDR = 0x40008000
 KERNEL_OFF = 0xA00
+LK_DATA_PROPERTY = "echomuse,lk-device-data"
+LK_PRELOADER_PROPERTY = "echomuse,preloader-atags"
+MARKER_ARGS = 0xAA550300
+MAX_CAPTURE_FDT = 0x20000
 MAX_DOWNLOAD = 0x8000000
 MAX_KERNEL = 0x971000 - 0xA00 - 0x800
 MAX_PROP_LEN = 0x2000
@@ -36,16 +53,82 @@ MEMORY_REG_SIZE = 16
 MIN_KERNEL = 0x100000
 OS_VERSION = 0x0E0411A3
 PAGE = 0x800
+POOL_ARGS_A_OFF = 0xD48
+POOL_ARGS_B_OFF = 0xD50
+POOL_ARGS_END_OFF = 0xD54
 RAMDISK_ADDR = 0x45990000
+RAMDISK_CAPTURE_ADDR = 0x459A0000
+RAMDISK_CAPTURE_OFF = 0x9A0000
 RAMDISK_OFF = 0x990000
 SECOND_ADDR = 0x40F00000
 STAGE_ENTRY_THUMB = 0x45971001
 STAGE_OFF = 0x971000
-STAGE_SHA256 = "8f4fdc3833f40fa327b815506ae0d9c440df917bec1dda9ab8a0afe3ddd04b4c"
-
 STAGE_SIZE = 0x1000
 TAG_ADDR = 0x4E000000
 ZIMAGE_MAGIC = bytes.fromhex("18286f01")
+
+
+def _encode_movt(*, imm16: int, rd: int) -> bytes:
+    i = (imm16 >> 11) & 1
+    imm4 = (imm16 >> 12) & 0xF
+    imm3 = (imm16 >> 8) & 0x7
+    imm8 = imm16 & 0xFF
+    return struct.pack(
+        "<HH", 0xF2C0 | (i << 10) | imm4, (imm3 << 12) | (rd << 8) | imm8
+    )
+
+
+def _encode_movw(*, imm16: int, rd: int) -> bytes:
+    i = (imm16 >> 11) & 1
+    imm4 = (imm16 >> 12) & 0xF
+    imm3 = (imm16 >> 8) & 0x7
+    imm8 = imm16 & 0xFF
+    return struct.pack(
+        "<HH", 0xF240 | (i << 10) | imm4, (imm3 << 12) | (rd << 8) | imm8
+    )
+
+
+def _patch_movw_movt(*, addr: int, movw_off: int, stage: bytearray) -> None:
+    hw2 = struct.unpack_from("<H", stage, movw_off + 2)[0]
+    rd = (hw2 >> 8) & 0xF
+    stage[movw_off : movw_off + 4] = _encode_movw(imm16=addr & 0xFFFF, rd=rd)
+    stage[movw_off + 4 : movw_off + 8] = _encode_movt(
+        imm16=(addr >> 16) & 0xFFFF, rd=rd
+    )
+
+
+def _serialize_fdt(*, nodes: dict[str, dict[str, bytes]], template: bytes) -> bytes:
+    names: bytearray = bytearray()
+    body: bytearray = bytearray()
+    offsets: dict[str, int] = {}
+
+    def emit(path: str) -> None:
+        label = b"" if path == "/" else path.rsplit(maxsplit=1, sep="/")[1].encode()
+        body.extend(
+            struct.pack(">I", FDT_BEGIN_NODE)
+            + (label + b"\0").ljust((len(label) + 4) & ~3)
+        )
+        for key, value in nodes[path].items():
+            if key not in offsets:
+                offsets[key] = len(names)
+                names.extend(key.encode("ascii") + b"\0")
+            body.extend(struct.pack(">III", FDT_PROP, len(value), offsets[key]))
+            body.extend(value + bytes((-len(value)) % 4))
+        for child in nodes:
+            if child != "/" and (child.rsplit(maxsplit=1, sep="/")[0] or "/") == path:
+                emit(child)
+        body.extend(struct.pack(">I", FDT_END_NODE))
+
+    emit("/")
+    body.extend(struct.pack(">I", FDT_END))
+    header = bytearray(template[: be32(data=template, offset=8)])
+    struct.pack_into(">I", header, 4, len(header) + len(body) + len(names))
+    struct.pack_into(">I", header, 12, len(header) + len(body))
+    struct.pack_into(">II", header, 32, len(names), len(body))
+    result = bytes(header + body + names)
+    if fdt_properties(data=result) != nodes:
+        raise FatalError(message="FDT serialization changed properties")
+    return result
 
 
 def android_id(*, image: bytes) -> bytes:
@@ -128,14 +211,17 @@ def build(
     dummy = minimal_ramdisk()
     if dummy_off + len(dummy) > STAGE_OFF:
         raise FatalError(message="kernel and dummy ramdisk overlap the stage area")
-    if RAMDISK_OFF + len(ramdisk) > MAX_DOWNLOAD:
+    if RAMDISK_CAPTURE_OFF + len(ramdisk) > MAX_DOWNLOAD:
         raise FatalError(message="bundle exceeds the LK download limit")
-    cmdline = boot_cmdline(ramdisk_size=len(ramdisk), readonly=readonly, slot=slot)
-    if len(cmdline) > COMMAND_LINE_SIZE:
-        raise FatalError(message="boot command line too long")
-    fdt = patch_bootargs(cmdline=cmdline, fdt=fdt)
+    capture_fdt, cmdline, stage = capture_payload(
+        fdt=fdt, ramdisk_size=len(ramdisk), readonly=readonly, slot=slot
+    )
     size = (
-        max(FDT_OFF + len(fdt), dummy_off + len(dummy), RAMDISK_OFF + len(ramdisk))
+        max(
+            FDT_OFF + len(capture_fdt),
+            dummy_off + len(dummy),
+            RAMDISK_CAPTURE_OFF + len(ramdisk),
+        )
         + 0xFFF
     ) & ~0xFFF
     out = bytearray(size)
@@ -153,12 +239,37 @@ def build(
     out[PAGE : PAGE + 0x200] = mtk_header(kernel=kernel)
     out[KERNEL_OFF : KERNEL_OFF + kernel_actual] = kernel
     out[dummy_off : dummy_off + len(dummy)] = dummy
-    out[FDT_OFF : FDT_OFF + len(fdt)] = fdt
-    out[RAMDISK_OFF : RAMDISK_OFF + len(ramdisk)] = ramdisk
-    stage = lk_loader_stage()
+    out[FDT_OFF : FDT_OFF + len(capture_fdt)] = capture_fdt
+    out[RAMDISK_CAPTURE_OFF : RAMDISK_CAPTURE_OFF + len(ramdisk)] = ramdisk
     out[STAGE_OFF : STAGE_OFF + len(stage)] = stage
     out[576:608] = android_id(image=out) + bytes(12)
     return bytes(out)
+
+
+def capture_payload(
+    *, fdt: bytes, ramdisk_size: int, readonly: bool, slot: str
+) -> tuple[bytes, bytes, bytes]:
+    cmdline = boot_cmdline(ramdisk_size=ramdisk_size, readonly=readonly, slot=slot)
+    cmdline = cmdline.replace(
+        f"{RAMDISK_ADDR:#x}".encode(), f"{RAMDISK_CAPTURE_ADDR:#x}".encode()
+    )
+    if len(cmdline) > COMMAND_LINE_SIZE:
+        raise FatalError(message="boot command line too long")
+    nodes = fdt_properties(data=fdt)
+    nodes["/chosen"][LK_DATA_PROPERTY] = b"\xa5" * CAPTURE_SIZE
+    nodes["/chosen"][LK_PRELOADER_PROPERTY] = ATAG_PLACEHOLDER
+    nodes["/chosen"]["atag,devinfo"] = DEVINFO_PLACEHOLDER
+    nodes["/chosen"]["bootargs"] = cmdline
+    capture_fdt = _serialize_fdt(nodes=nodes, template=fdt)
+    if len(capture_fdt) > MAX_CAPTURE_FDT:
+        raise FatalError(message="capture FDT exceeds the reserved area")
+    capture_dest = FDT_ADDR + capture_fdt.index(b"\xa5" * CAPTURE_SIZE)
+    devinfo_dest = FDT_ADDR + capture_fdt.index(DEVINFO_PLACEHOLDER)
+    args_dest = FDT_ADDR + capture_fdt.index(ATAG_PLACEHOLDER)
+    stage = lk_capture_stage(
+        args_addr=args_dest, capture_addr=capture_dest, devinfo_addr=devinfo_dest
+    )
+    return capture_fdt, cmdline, stage
 
 
 def fdt_properties(*, data: bytes) -> dict[str, dict[str, bytes]]:
@@ -188,11 +299,20 @@ def fdt_properties(*, data: bytes) -> dict[str, dict[str, bytes]]:
             raise FatalError(message=f"unknown FDT token {token:#x}")
 
 
-def lk_loader_stage() -> bytes:
-    data = (pathlib.Path(__file__).parent / "lk-loader-stage.bin").read_bytes()
-    if len(data) != STAGE_SIZE or hashlib.sha256(data).hexdigest() != STAGE_SHA256:
-        raise FatalError(message="the vendored MT8167 LK loader stage is corrupt")
-    return data
+def lk_capture_stage(*, args_addr: int, capture_addr: int, devinfo_addr: int) -> bytes:
+    path = pathlib.Path(__file__).parent / "lk-capture-stage.bin"
+    data = bytearray(path.read_bytes())
+    if len(data) != STAGE_SIZE:
+        raise FatalError(message="the vendored MT8167 capture stage has the wrong size")
+    if hashlib.sha256(bytes(data)).hexdigest() != CAPTURE_STAGE_SHA256:
+        raise FatalError(message="the vendored MT8167 capture stage is corrupt")
+    _patch_movw_movt(addr=capture_addr, movw_off=DEST_MOVW_OFF, stage=data)
+    _patch_movw_movt(addr=devinfo_addr, movw_off=DEVINFO_MOVW_OFF, stage=data)
+    args_masked = args_addr & ~31
+    struct.pack_into("<I", data, POOL_ARGS_A_OFF, args_addr)
+    struct.pack_into("<I", data, POOL_ARGS_B_OFF, args_masked)
+    struct.pack_into("<I", data, POOL_ARGS_END_OFF, args_addr + 1024)
+    return bytes(data)
 
 
 def minimal_ramdisk() -> bytes:
@@ -305,8 +425,15 @@ def read_property(
 ) -> int:
     length, nameoff = be32(data=data, offset=offset), be32(data=data, offset=offset + 4)
     offset += 8
-    end = data.index(b"\0", strings + nameoff)
-    key = data[strings + nameoff : end].decode("utf-8")
+    start = strings + nameoff
+    size_strings = be32(data=data, offset=32)
+    limit = strings + size_strings
+    end = data.find(b"\0", start, limit)
+    if end < 0:
+        end = data.find(b"\xff", start, limit)
+        if end < 0:
+            end = limit
+    key = data[start:end].decode("latin-1")
     node = "/" + "/".join(path)
     if node not in nodes or offset + length > len(data):
         raise FatalError(message="invalid FDT property")

@@ -2,10 +2,10 @@ from __future__ import annotations
 
 import struct
 import subprocess
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING
 
-from firebreak.formats.mt8167.bundle import fdt_properties
+from firebreak.formats.mt8167.bundle import LK_PRELOADER_PROPERTY, fdt_properties
 from firebreak.formats.mt8167.firmware import idme_records, mtd_partition
 from firebreak.reach.host import adb_shell, command, run
 from firebreak.ui import FatalError
@@ -49,6 +49,7 @@ class DeviceData:
     meid: bytes | None
     reference_fdt: bytes
     serial: str
+    preloader_atags: bytes | None = None
 
 
 def collect(*, work: pathlib.Path) -> DeviceData:
@@ -61,6 +62,9 @@ def collect(*, work: pathlib.Path) -> DeviceData:
     data = validate(capture=nodes["/chosen"][PROPERTY], idme=idme)
     if nodes["/chosen"].get("atag,devinfo") != data.devinfo:
         raise FatalError(message="recovery devinfo export disagrees with the capture")
+    atags = nodes["/chosen"].get(LK_PRELOADER_PROPERTY)
+    if atags is not None:
+        data = replace(data, preloader_atags=atags)
     work.mkdir(exist_ok=True, parents=True)
     payloads = (nodes["/chosen"][PROPERTY], idme, data.devinfo, data.reference_fdt)
     for name, payload in zip(ARTIFACTS, payloads, strict=True):
@@ -131,7 +135,7 @@ def read_idme(*, node: str) -> bytes:
 
 def read_nand(*, node: str, size: int) -> bytes:
     data = command(
-        arguments=["adb", "exec-out", "nanddump", "-l", str(size), "-q", node],
+        arguments=["adb", "exec-out", "nanddump", "-l", str(size), "-f", "-", node],
         standard_error=subprocess.DEVNULL,
         standard_input=subprocess.DEVNULL,
         standard_output=subprocess.PIPE,

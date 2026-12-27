@@ -7,9 +7,20 @@ from unittest import mock
 import pytest
 
 from firebreak.formats.mt8167 import bootchain
+from firebreak.formats.mt8167.firmware import serialize_fdt
 from firebreak.ui import FatalError
 
 ASSET_DIR = bootchain._HERE  # ruff: ignore[private-member-access]
+
+
+class _AnyHash:
+    __hash__ = None  # type: ignore[assignment]
+
+    def __eq__(self, other: object) -> bool:
+        return True
+
+    def __ne__(self, other: object) -> bool:
+        return False
 
 
 class _MultiPatch:
@@ -33,6 +44,64 @@ class _MultiPatch:
         self._value = value
         self._patches = patches
         self._stack: list[object] = []
+
+
+def _crumpet_stock_dtb() -> bytes:
+    nodes: dict[str, dict[str, bytes]] = {
+        "/": {"compatible": b"amzn,crumpet-pvt\0"},
+        "/chosen": {
+            "atag,devinfo": bytes(404),
+            "bootargs": b"old bootargs slot_suffix=_a doubled\0",
+        },
+        "/memory@00000000": {
+            "device_type": b"memory\0",
+            "reg": bytes(32),
+            "tee_reserved_mem": bytes(16),
+        },
+        "/psci": {"compatible": b"psci\0"},
+        "/soc": {"compatible": b"mediatek,mtee\0"},
+        "/timer": {"interrupts": bytes(48)},
+    }
+    off_rsv = 0x28
+    off_struct = 0x38
+    header = struct.pack(">10I", 0xD00DFEED, 0, off_struct, 0, off_rsv, 17, 16, 0, 0, 0)
+    header += bytes(off_struct - off_rsv)
+    return serialize_fdt(nodes=nodes, template=header)
+
+
+def _fastboot_slot_config() -> dict[str, object]:
+    config = _make_slot_config()
+    config["fastboot_args"] = bootchain.prepare_boot_args(raw=_preloader_atags())
+    return config
+
+
+def _firmware_dtb_synthetic(serial: str = "TESTSERIAL123456") -> tuple[bytes, int]:
+    with mock.patch.object(
+        bootchain, "FIRMWARE_TEMPLATE_SHA", {b"amzn,crumpet-pvt": _AnyHash()}
+    ):
+        return bootchain.firmware_dtb(
+            devinfo=bytes(404),
+            idme=_idme_with_led(),
+            serial=serial,
+            stock_dtb=_crumpet_stock_dtb(),
+        )
+
+
+def _idme_with_led() -> bytes:
+    magic = b"beefdeed2.1\0"
+    records = (
+        (b"board_id\0\0\0\0\0\0\0\0", b"0180001400020018", 1, 0o644),
+        (b"ledparams\0\0\0\0\0\0\0", b"ledcalibparams=1,0x42,0xAB", 1, 0o644),
+        (b"serial\0\0\0\0\0\0\0\0\0\0", b"TESTSERIAL123456", 1, 0o644),
+    )
+    count = struct.pack("<I", len(records))
+    body = bytearray()
+    for name, value, exported, perms in records:
+        body += name
+        body += struct.pack("<III", len(value), exported, perms)
+        body += value
+        body += bytes((-len(value)) % 4)
+    return magic + count + bytes(body)
 
 
 def _make_slot_config() -> dict[str, object]:
@@ -82,6 +151,20 @@ def _patched_block4_sha() -> _MultiPatch:
         (bootchain, "DONOR_PRELOADER_SHA", pre_sha),
         (bootchain, "BLOCK4_BASE_SHA", block_sha),
     )
+
+
+def _preloader_atags() -> bytes:
+    raw = bytearray(bootchain.FASTBOOT_ARGS_SIZE)
+    cursor = 0
+    for words in ((3, 0x88610001, 0), (3, 0x88610002, 0), (2, 0x88610004)):
+        struct.pack_into(f"<{len(words)}I", raw, cursor, *words)
+        cursor += len(words) * 4
+    struct.pack_into("<2I", raw, cursor, 60, 0x88610005)
+    struct.pack_into("<2I", raw, cursor + 8, 1, 0xF9C0000)
+    struct.pack_into("<I", raw, cursor + 0x20, 1)
+    struct.pack_into("<2Q", raw, cursor + 0x28, 0x40000000, 0xF9C0000)
+    struct.pack_into("<2Q", raw, cursor + 0xE0, 0x4F9C0000, 0x40000)
+    return bytes(raw)
 
 
 def _sha(data: bytes) -> str:
@@ -274,6 +357,61 @@ def test_firmware_bridge_unsupported() -> None:
         bootchain.firmware_bridge(atf_size=0x1234)
 
 
+def test_firmware_cmdline_bad_led() -> None:
+    magic = b"beefdeed2.1\0"
+    records = ((b"ledparams\0\0\0\0\0\0\0", b"ledcalibparams=;DROP TABLE", 1, 0o644),)
+    count = struct.pack("<I", len(records))
+    body = bytearray()
+    for name, value, exported, perms in records:
+        body += name
+        body += struct.pack("<III", len(value), exported, perms)
+        body += value
+        body += bytes((-len(value)) % 4)
+    idme = magic + count + bytes(body)
+    with pytest.raises(FatalError, match="LED calibration format"):
+        bootchain._firmware_cmdline(  # ruff: ignore[private-member-access]
+            idme=idme, serial="X"
+        )
+
+
+def test_firmware_dtb_clean_bootargs() -> None:
+    dtb, _ = _firmware_dtb_synthetic()
+    assert dtb.count(b"androidboot.slot_suffix=_a") == 1
+    assert dtb.count(b"ubi.block=1,0") == 1
+    assert dtb.count(b"ubiblock1_0") == 1
+    assert b"old bootargs" not in dtb
+
+
+def test_firmware_dtb_initrd_end_offset() -> None:
+    dtb, offset = _firmware_dtb_synthetic()
+    value = struct.unpack_from(">I", dtb, offset)[0]
+    assert value == bootchain.RAMDISK_ADDR
+
+
+def test_firmware_dtb_led_and_serial() -> None:
+    dtb, _ = _firmware_dtb_synthetic()
+    assert b"leds-is31fl3236.ledcalibparams=1,0x42,0xAB" in dtb
+    assert b"androidboot.serialno=TESTSERIAL123456" in dtb
+
+
+def test_firmware_dtb_memory_reg() -> None:
+    dtb, _ = _firmware_dtb_synthetic()
+    assert bootchain.FIRMWARE_MEMORY_REG in dtb
+
+
+def test_firmware_dtb_patch_offsets_pass() -> None:
+    dtb, _ = _firmware_dtb_synthetic()
+    offsets = bootchain._dtb_patch_offsets(dtb)  # ruff: ignore[private-member-access]
+    assert len(offsets) == 3
+
+
+def test_firmware_dtb_reservations() -> None:
+    dtb, _ = _firmware_dtb_synthetic()
+    for addr, size in bootchain.FIRMWARE_RESERVATIONS:
+        marker = struct.pack(">QQ", addr, size)
+        assert marker in dtb
+
+
 def test_oem_code_too_short() -> None:
     with pytest.raises(FatalError, match="boot0 too short"):
         bootchain.oem_code_from_boot0(boot0=b"short")
@@ -298,6 +436,34 @@ def test_oem_code_wrong_hash() -> None:
         bootchain.oem_code_from_boot0(boot0=big)
 
 
+def test_prepare_boot_args_bridge_rewrite() -> None:
+    result = bootchain.prepare_boot_args(raw=_preloader_atags())
+    assert len(result) == bootchain.FASTBOOT_ARGS_SIZE
+    assert struct.unpack_from("<2I", result) == (3, bootchain.FASTBOOT_ARGS_TAG)
+    assert struct.unpack_from("<I", result, 20)[0] == 99
+    assert struct.unpack_from("<I", result, 44)[0] == 0xF7C0000
+    assert struct.unpack_from("<2Q", result, 32 + 0xE0) == (0x4F7C0000, 0x640000)
+
+
+def test_prepare_boot_args_rejects_bad_magic() -> None:
+    raw = bytearray(bootchain.FASTBOOT_ARGS_SIZE)
+    struct.pack_into("<2I", raw, 0, 3, 0xDEADBEEF)
+    with pytest.raises(FatalError, match="missing original preloader ATAG"):
+        bootchain.prepare_boot_args(raw=bytes(raw))
+
+
+def test_prepare_boot_args_rejects_incomplete_list() -> None:
+    raw = bytearray(bootchain.FASTBOOT_ARGS_SIZE)
+    struct.pack_into("<3I", raw, 0, 3, bootchain.FASTBOOT_ARGS_TAG, 0)
+    with pytest.raises(FatalError, match="incomplete preloader ATAG"):
+        bootchain.prepare_boot_args(raw=bytes(raw))
+
+
+def test_prepare_boot_args_rejects_wrong_length() -> None:
+    with pytest.raises(FatalError, match="missing original preloader ATAG"):
+        bootchain.prepare_boot_args(raw=b"\x00" * 16)
+
+
 def test_resolve_board_pvt() -> None:
     idme = fake_idme_block(board_id=b"0180001400020018")
     result = bootchain.resolve_board(idme=idme)
@@ -308,6 +474,28 @@ def test_resolve_board_unsupported() -> None:
     idme = fake_idme_block(board_id=b"0000000000000000")
     with pytest.raises(FatalError, match="unsupported factory board"):
         bootchain.resolve_board(idme=idme)
+
+
+def test_select_stock_dtb_found() -> None:
+    dtb = _crumpet_stock_dtb()
+    kernel = b"\x00" * 16 + dtb + b"\xff" * 32
+    with mock.patch.object(
+        bootchain, "STOCK_DTB_SHA", {b"amzn,crumpet-pvt": _sha(dtb)}
+    ):
+        result = bootchain.select_stock_dtb(
+            compatible=b"amzn,crumpet-pvt", kernel=kernel
+        )
+    assert result == dtb
+
+
+def test_select_stock_dtb_not_in_kernel() -> None:
+    with pytest.raises(FatalError, match="no verified"):
+        bootchain.select_stock_dtb(compatible=b"amzn,crumpet-pvt", kernel=b"\x00" * 64)
+
+
+def test_select_stock_dtb_rejects_unsupported() -> None:
+    with pytest.raises(FatalError, match="unsupported target compatible"):
+        bootchain.select_stock_dtb(compatible=b"amzn,nope", kernel=b"")
 
 
 def test_slot_loader_deterministic() -> None:
@@ -326,6 +514,23 @@ def test_slot_loader_erased_meid() -> None:
     config = _make_slot_config()
     config["meid"] = b"\xff" * 16
     with pytest.raises(FatalError, match="valid MEID"):
+        bootchain.slot_loader(config=config)
+
+
+def test_slot_loader_fastboot_places_args_and_stub() -> None:
+    result = bootchain.slot_loader(config=_fastboot_slot_config())
+    assert len(result) == bootchain.BLOCK
+    args = _fastboot_slot_config()["fastboot_args"]
+    start = bootchain.FASTBOOT_ARGS_OFFSET
+    assert result[start : start + bootchain.FASTBOOT_ARGS_SIZE] == args
+    stub = bootchain.FASTBOOT_STUB_OFFSET
+    assert result[stub : stub + 4] != b"\x00\x00\x00\x00"
+
+
+def test_slot_loader_fastboot_rejects_unprepared_args() -> None:
+    config = _make_slot_config()
+    config["fastboot_args"] = b"\x00" * bootchain.FASTBOOT_ARGS_SIZE
+    with pytest.raises(FatalError, match="firmware requires prepared preloader"):
         bootchain.slot_loader(config=config)
 
 

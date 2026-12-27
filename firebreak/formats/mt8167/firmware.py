@@ -87,11 +87,13 @@ def serialize_fdt(*, nodes: dict[str, dict[str, bytes]], template: bytes) -> byt
 
     def emit(path: str) -> None:
         label = b"" if path == "/" else path.rsplit(maxsplit=1, sep="/")[1].encode()
-        body.extend(struct.pack(">I", 1) + (label + b"\0").ljust((len(label) + 4) & ~3))
+        body.extend(
+            struct.pack(">I", 1) + (label + b"\0").ljust((len(label) + 4) & ~3, b"\0")
+        )
         for key, value in nodes[path].items():
             if key not in offsets:
                 offsets[key] = len(names)
-                names.extend(key.encode("ascii") + b"\0")
+                names.extend(key.encode("latin-1") + b"\0")
             body.extend(struct.pack(">III", 3, len(value), offsets[key]))
             body.extend(value + bytes((-len(value)) % 4))
         for child in nodes:

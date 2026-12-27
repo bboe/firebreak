@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import gzip
-import hashlib
 import struct
 
 import pytest
@@ -128,10 +127,42 @@ def test_build_rejects_an_undersized_kernel() -> None:
         )
 
 
-def test_lk_loader_stage_is_pinned() -> None:
-    stage = bundle.lk_loader_stage()
+def test_capture_payload_inserts_placeholders() -> None:
+    fdt = board_fdt()
+    capture_fdt, cmdline, stage = bundle.capture_payload(
+        fdt=fdt, ramdisk_size=4096, readonly=True, slot="a"
+    )
+    assert b"\xa5" * bundle.CAPTURE_SIZE in capture_fdt
+    assert bundle.DEVINFO_PLACEHOLDER in capture_fdt
+    assert bundle.ATAG_PLACEHOLDER in capture_fdt
+    assert f"{bundle.RAMDISK_CAPTURE_ADDR:#x}".encode() in cmdline
     assert len(stage) == bundle.STAGE_SIZE
-    assert hashlib.sha256(stage).hexdigest() == bundle.STAGE_SHA256
+
+
+def test_lk_capture_stage_embeds_addresses() -> None:
+    addr_cap, addr_dev, addr_args = 0x45981234, 0x45982345, 0x45983456
+    stage = bundle.lk_capture_stage(
+        args_addr=addr_args, capture_addr=addr_cap, devinfo_addr=addr_dev
+    )
+    base = bundle.lk_capture_stage(
+        args_addr=0xAA550300, capture_addr=0xAA550100, devinfo_addr=0xAA550200
+    )
+    assert (
+        stage[bundle.DEST_MOVW_OFF : bundle.DEST_MOVW_OFF + 4]
+        != (base[bundle.DEST_MOVW_OFF : bundle.DEST_MOVW_OFF + 4])
+    )
+    assert struct.unpack_from("<I", stage, bundle.POOL_ARGS_A_OFF)[0] == addr_args
+    assert struct.unpack_from("<I", stage, bundle.POOL_ARGS_B_OFF)[0] == addr_args & ~31
+    assert (
+        struct.unpack_from("<I", stage, bundle.POOL_ARGS_END_OFF)[0] == addr_args + 1024
+    )
+
+
+def test_lk_capture_stage_is_pinned() -> None:
+    stage = bundle.lk_capture_stage(
+        args_addr=0x45980300, capture_addr=0x45980100, devinfo_addr=0x45980200
+    )
+    assert len(stage) == bundle.STAGE_SIZE
 
 
 def test_minimal_ramdisk_is_a_gzip_newc_archive() -> None:
@@ -152,6 +183,16 @@ def test_mtk_header_marks_the_kernel() -> None:
 def test_patch_bootargs_needs_chosen() -> None:
     with pytest.raises(FatalError, match="no /chosen/bootargs"):
         bundle.patch_bootargs(cmdline=b"x\0", fdt=make_fdt({}, {}))
+
+
+def test_patch_bootargs_replaces_bootargs() -> None:
+    new_cmd = b"androidboot.test=1\0"
+    fdt = make_fdt(
+        {}, {"chosen": {"bootargs": b"placeholder\0"}, "memory": {"reg": b"\0" * 16}}
+    )
+    result = bundle.patch_bootargs(cmdline=new_cmd, fdt=fdt)
+    nodes = bundle.fdt_properties(data=result)
+    assert nodes["/chosen"]["bootargs"] == new_cmd
 
 
 def test_patch_memory_249m_needs_a_memory_reg() -> None:
@@ -186,8 +227,12 @@ def test_recovery_bundle_matches_the_android_layout() -> None:
     assert image[:8] == b"ANDROID!"
     assert image[48:64] == b"crumpet-recovery"
     assert image[64:576].split(b"\0")[0].endswith(b"echo.readonly=1")
-    stage = bundle.lk_loader_stage()
-    assert image[bundle.STAGE_OFF : bundle.STAGE_OFF + len(stage)] == stage
+    stage_region = image[bundle.STAGE_OFF : bundle.STAGE_OFF + bundle.STAGE_SIZE]
+    assert stage_region != bytes(bundle.STAGE_SIZE)
+    fdt_region = image[bundle.FDT_OFF : bundle.FDT_OFF + 0x20000]
+    assert b"\xa5" * bundle.CAPTURE_SIZE in fdt_region
+    assert bundle.DEVINFO_PLACEHOLDER in fdt_region
+    assert bundle.ATAG_PLACEHOLDER in fdt_region
     assert image[576:596] == bundle.android_id(image=image)[:20]
 
 

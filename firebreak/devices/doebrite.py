@@ -33,7 +33,7 @@ DOEBRITE = Device(
     hides_updater=False,
     models=frozenset({"AEODB"}),
     name="doebrite",
-    product="OKAYDOEBRITE",
+    product="DOEBRITE",
     thread="https://github.com/Devily0204/echo-mt8167-installer",
     title="Echo Dot with Clock (3rd Generation)",
 )

@@ -38,7 +38,7 @@ CRUMPET = Device(
     hides_updater=False,
     models=frozenset({"AEOCP"}),
     name="crumpet",
-    product="OKAYCRUMPET",
+    product="CRUMPET",
     thread="https://github.com/Devily0204/echo-mt8167-installer",
     title="Echo Dot (3rd Generation) Refresh",
 )

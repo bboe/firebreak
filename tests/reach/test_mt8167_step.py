@@ -4,13 +4,13 @@ import hashlib
 import io
 import json
 import struct
-import subprocess
 import zipfile
 from typing import TYPE_CHECKING
 
 import pytest
 
 from firebreak.devices import crumpet, doebrite
+from firebreak.formats.mt8167 import ota as ota_mod
 from firebreak.reach import mt8167_step
 from firebreak.reach.mt8167_data import DeviceData
 from firebreak.ui import FatalError
@@ -21,14 +21,18 @@ if TYPE_CHECKING:
 FAKE_KERNEL = b"\x00" * 1024
 FAKE_RAMDISK = b"\x1f\x8b\x08" + b"\x00" * 1021
 FAKE_TEE1 = (b"\x00" * 0x500000, {"full_tee1_sha256": "a" * 64})
+
+
 STOCK = {
     "lk_build_desc": "6f7225e-20230406_233331",
-    "product": "OKAYDOEBRITE",
+    "product": "DOEBRITE",
     "unlock_status": "false",
 }
+
+
 STOCK_CRUMPET = {
     "lk_build_desc": "6f7225e-20230407_002912",
-    "product": "OKAYCRUMPET",
+    "product": "CRUMPET",
     "unlock_status": "false",
 }
 
@@ -43,6 +47,112 @@ class FakeFastboot:
     def hand_off(self, **_: object) -> list[str]:
         self.did.append("hand_off")
         return []
+
+
+def _crau_manifest(block_size: int, partitions: list[bytes]) -> bytes:
+    out = _proto_field(
+        ota_mod.MANIFEST_FIELD_BLOCK_SIZE, ota_mod.WIRE_VARINT, block_size
+    )
+    for p in partitions:
+        out += _proto_field(ota_mod.MANIFEST_FIELD_PARTITION, ota_mod.WIRE_LENGTH, p)
+    return out
+
+
+def _donor_ota(
+    *,
+    preloader: bytes,
+    tee1: bytes,
+) -> bytes:
+    bs = 512
+    p_blocks = (len(preloader) + bs - 1) // bs
+    t_blocks = (len(tee1) + bs - 1) // bs
+    p_pad = preloader.ljust(p_blocks * bs, b"\x00")
+    t_pad = tee1.ljust(t_blocks * bs, b"\x00")
+    boot = make_boot_img(kernel=b"\xee" * 64)
+    b_blocks = (len(boot) + bs - 1) // bs
+    b_pad = boot.ljust(b_blocks * bs, b"\x00")
+    p_op = _op(ota_mod.OP_REPLACE, 0, len(p_pad), [(0, p_blocks)])
+    t_op = _op(ota_mod.OP_REPLACE, len(p_pad), len(t_pad), [(0, t_blocks)])
+    b_op = _op(ota_mod.OP_REPLACE, len(p_pad) + len(t_pad), len(b_pad), [(0, b_blocks)])
+    return _make_crau_ota(
+        bs,
+        [
+            _partition("brhgptpl_0", len(p_pad), [p_op]),
+            _partition("tee1", len(t_pad), [t_op]),
+            _partition("boot", len(b_pad), [b_op]),
+        ],
+        p_pad + t_pad + b_pad,
+    )
+
+
+def _extent(start_block: int, num_blocks: int) -> bytes:
+    return _proto_field(1, ota_mod.WIRE_VARINT, start_block) + _proto_field(
+        2, ota_mod.WIRE_VARINT, num_blocks
+    )
+
+
+def _make_crau_ota(
+    block_size: int,
+    partitions: list[bytes],
+    blob: bytes,
+) -> bytes:
+    manifest = _crau_manifest(block_size, partitions)
+    header = (
+        ota_mod.CRAU_MAGIC
+        + struct.pack(">Q", ota_mod.CRAU_VERSION)
+        + struct.pack(">Q", len(manifest))
+        + struct.pack(">I", 0)
+    )
+    crau = header + manifest + blob
+    fn = b"payload.bin"
+    zip_hdr = struct.pack(
+        "<IHHHHHIIIHH", 0x04034B50, 20, 0, 0, 0, 0, 0, len(crau), len(crau), len(fn), 0
+    )
+    return zip_hdr + fn + crau
+
+
+def _op(
+    op_type: int, data_offset: int, data_length: int, extents: list[tuple[int, int]]
+) -> bytes:
+    out = _proto_field(ota_mod.OP_FIELD_TYPE, ota_mod.WIRE_VARINT, op_type)
+    out += _proto_field(ota_mod.OP_FIELD_DATA_OFFSET, ota_mod.WIRE_VARINT, data_offset)
+    out += _proto_field(ota_mod.OP_FIELD_DATA_LENGTH, ota_mod.WIRE_VARINT, data_length)
+    for s, n in extents:
+        ext = _extent(s, n)
+        out += _proto_field(ota_mod.OP_FIELD_DST_EXTENTS, ota_mod.WIRE_LENGTH, ext)
+    return out
+
+
+def _partition(name: str, new_size: int, ops: list[bytes]) -> bytes:
+    out = _proto_field(ota_mod.PART_FIELD_NAME, ota_mod.WIRE_LENGTH, name.encode())
+    new_info = _proto_field(ota_mod.PART_FIELD_NAME, ota_mod.WIRE_VARINT, new_size)
+    out += _proto_field(ota_mod.PART_FIELD_NEW_INFO, ota_mod.WIRE_LENGTH, new_info)
+    for o in ops:
+        out += _proto_field(ota_mod.PART_FIELD_OPS, ota_mod.WIRE_LENGTH, o)
+    return out
+
+
+def _proto_field(field_no: int, wire: int, value: object) -> bytes:
+    tag = _varint((field_no << 3) | wire)
+    if wire == ota_mod.WIRE_VARINT:
+        return tag + _varint(int(value))
+    if wire == ota_mod.WIRE_LENGTH:
+        data = value if isinstance(value, bytes) else bytes(value)
+        return tag + _varint(len(data)) + data
+    raise ValueError(wire)
+
+
+def _raise_mismatch(**_: object) -> None:
+    raise FatalError(message="read-back mismatch: got bad, expected good")
+
+
+def _varint(value: int) -> bytes:
+    out = bytearray()
+    while value > 0x7F:
+        out.append((value & 0x7F) | 0x80)
+        value >>= 7
+    out.append(value)
+    return bytes(out)
 
 
 def arm(
@@ -84,12 +194,14 @@ def make_boot_img(*, kernel: bytes, page: int = 2048) -> bytes:
 
 def make_ota_zip(*, boot_img: bytes, tmp_path: pathlib.Path) -> pathlib.Path:
     path = tmp_path / "donor.bin"
-    buf = io.BytesIO()
-    with zipfile.ZipFile(buf, "w") as zf:
-        zf.writestr("boot.img", boot_img)
-        zf.writestr("images/preloader.img", b"\xaa" * 100)
-        zf.writestr("images/tz.img", b"\xbb" * 200)
-    path.write_bytes(buf.getvalue())
+    bs = 4096
+    boot_blocks = (len(boot_img) + bs - 1) // bs
+    boot_padded = boot_blocks * bs
+    blob = boot_img.ljust(boot_padded, b"\x00")
+    op = _op(ota_mod.OP_REPLACE, 0, len(blob), [(0, boot_blocks)])
+    part = _partition("boot", boot_padded, [op])
+    data = _make_crau_ota(bs, [part], blob)
+    path.write_bytes(data)
     return path
 
 
@@ -251,7 +363,10 @@ def test_build_tee1_falls_back_to_dummy_meid(
         "oem_code_from_boot0",
         lambda **_: b"\x00" * 1024,
     )
-    monkeypatch.setattr(mt8167_step, "firmware_bridge", lambda: b"\x00" * 4128)
+    monkeypatch.setattr(mt8167_step, "firmware_bridge", lambda **_: b"\x00" * 4128)
+    monkeypatch.setattr(
+        mt8167_step, "firmware_dtb", lambda **_: (b"\x00" * 0x2000, 0x104)
+    )
     monkeypatch.setattr(mt8167_step, "tee1_candidate", fake_candidate)
     data = DeviceData(
         board_compatible=b"amzn,crumpet-pvt",
@@ -266,6 +381,7 @@ def test_build_tee1_falls_back_to_dummy_meid(
         data=data,
         donor_atf=b"\x00" * 1024,
         donor_preloader=b"\x00" * 1024,
+        stock_dtb=b"\x00" * 64,
         tee1_backup=b"\x00" * 0x500000,
     )
     assert captured[0]["config"]["meid"] == mt8167_step.DUMMY_MEID
@@ -287,7 +403,10 @@ def test_build_tee1_uses_device_meid_when_present(
         "oem_code_from_boot0",
         lambda **_: b"\x00" * 1024,
     )
-    monkeypatch.setattr(mt8167_step, "firmware_bridge", lambda: b"\x00" * 4128)
+    monkeypatch.setattr(mt8167_step, "firmware_bridge", lambda **_: b"\x00" * 4128)
+    monkeypatch.setattr(
+        mt8167_step, "firmware_dtb", lambda **_: (b"\x00" * 0x2000, 0x104)
+    )
     monkeypatch.setattr(mt8167_step, "tee1_candidate", fake_candidate)
     data = DeviceData(
         board_compatible=b"amzn,crumpet-pvt",
@@ -302,6 +421,7 @@ def test_build_tee1_uses_device_meid_when_present(
         data=data,
         donor_atf=b"\x00" * 1024,
         donor_preloader=b"\x00" * 1024,
+        stock_dtb=b"\x00" * 64,
         tee1_backup=b"\x00" * 0x500000,
     )
     assert captured[0]["config"]["meid"] == real_meid
@@ -425,7 +545,7 @@ def test_enabled_step_dispatches_stage_ensure_poweroff(
     assert called == ["stage", "ensure", "power_off"]
 
 
-def test_ensure_bootchain_reads_nand_and_writes_tee1(
+def test_ensure_bootchain_reads_nand_and_writes_bootchain(
     *,
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: pathlib.Path,
@@ -451,36 +571,50 @@ def test_ensure_bootchain_reads_nand_and_writes_tee1(
         "read_nand",
         lambda **_: b"\x00" * 0x500000,
     )
+    backups: list[str] = []
+    monkeypatch.setattr(
+        mt8167_step,
+        "save_backup",
+        lambda *, data, name, work: (  # ruff: ignore[unused-lambda-argument]
+            backups.append(name),
+            work / f"{name}-backup.bin",
+        )[1],
+    )
     monkeypatch.setattr(
         mt8167_step,
         "load_donors",
-        lambda **_: (b"\xaa" * 100, b"\xbb" * 200),
+        lambda **_: (b"\xaa" * 100, b"\xbb" * 200, b"\xcc" * 64),
     )
+    monkeypatch.setattr(mt8167_step, "resolve_board", lambda **_: b"amzn,crumpet-pvt")
+    monkeypatch.setattr(mt8167_step, "select_stock_dtb", lambda **_: b"\xdd" * 64)
     monkeypatch.setattr(mt8167_step, "build_tee1", lambda **_: FAKE_TEE1)
+    monkeypatch.setattr(
+        mt8167_step,
+        "device_preloader",
+        lambda **_: b"\x00" * 0x40000,
+    )
     work = tmp_path / "mt8167-work"
     work.mkdir()
     monkeypatch.setattr(
         mt8167_step,
         "prepare_write",
-        lambda **_: (work / "out.img", "d41d8cd98f00b204e9800998ecf8427e"),
+        lambda **_: (
+            work / "tee1.img",
+            "a" * 64,
+            work / "boot0.img",
+            "b" * 64,
+        ),
     )
     written: list[bool] = []
     monkeypatch.setattr(
         mt8167_step,
-        "write_tee1",
+        "write_bootchain",
         lambda **_: written.append(True),
     )
     mt8167_step.ensure_bootchain(source=tmp_path, work=work)
     assert written == [True]
-
-
-def test_erase_boot_slot_raises_on_no_confirm(
-    *,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.setattr(mt8167_step, "adb_shell", lambda **_: "")
-    with pytest.raises(FatalError, match=r"erase.*did not confirm"):
-        mt8167_step.erase_boot_slot(node="/dev/mtd1", slot="a")
+    assert "brhgptpl_0" in backups
+    assert "tee1" in backups
 
 
 def test_extract_kernel_parses_mtk_boot_img(
@@ -610,15 +744,6 @@ def test_fetch_ota_returns_cached(
     assert result == cached
 
 
-def test_flush_boot_caches_raises_on_no_confirm(
-    *,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.setattr(mt8167_step, "adb_shell", lambda **_: "")
-    with pytest.raises(FatalError, match="cache flush did not confirm"):
-        mt8167_step.flush_boot_caches()
-
-
 def test_load_donors_extracts_from_ota(
     *,
     monkeypatch: pytest.MonkeyPatch,
@@ -626,23 +751,23 @@ def test_load_donors_extracts_from_ota(
 ) -> None:
     profile_dir = tmp_path / "assets" / "bootchain"
     profile_dir.mkdir(parents=True)
+    atf_data = b"\xbb" * 200
+    tee1_data = atf_data + b"\x00" * 300
     profile = {
         "donor_ota": {
+            "atf_size": len(atf_data),
             "ota_md5": "fakemd5",
             "url": "https://example.com/donor.bin",
         },
     }
     (profile_dir / "profile.json").write_text(json.dumps(profile))
     ota_path = tmp_path / "donor.bin"
-    buf = io.BytesIO()
-    with zipfile.ZipFile(buf, "w") as zf:
-        zf.writestr("images/preloader.img", b"\xaa" * 100)
-        zf.writestr("images/tz.img", b"\xbb" * 200)
-    ota_path.write_bytes(buf.getvalue())
+    ota_path.write_bytes(_donor_ota(preloader=b"\xaa" * 100, tee1=tee1_data))
     monkeypatch.setattr(mt8167_step, "fetch_ota", lambda **_: ota_path)
-    preloader, atf = mt8167_step.load_donors(source=tmp_path)
-    assert preloader == b"\xaa" * 100
-    assert atf == b"\xbb" * 200
+    preloader, atf, kernel = mt8167_step.load_donors(source=tmp_path)
+    assert preloader[:100] == b"\xaa" * 100
+    assert atf == atf_data
+    assert kernel == b"\xee" * 64
 
 
 def test_load_kit_assets_reads_from_zip(
@@ -698,19 +823,6 @@ def test_load_kit_assets_rejects_non_elf_busybox(
     source.write_bytes(buf.getvalue())
     with pytest.raises(FatalError, match="not an ELF"):
         mt8167_step.load_kit_assets(source=source)
-
-
-def test_nand_write_boot_raises_on_no_confirm(
-    *,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.setattr(mt8167_step, "adb_shell", lambda **_: "")
-    with pytest.raises(FatalError, match=r"nandwrite.*did not confirm"):
-        mt8167_step.nand_write_boot(
-            node="/dev/mtd1",
-            remote="/tmp/boot.img",
-            slot="a",
-        )
 
 
 def test_ota_member_rejects_missing_file() -> None:
@@ -798,65 +910,6 @@ def test_power_off_syncs_and_waits_for_disconnect(
     mt8167_step.power_off()
     assert commands[0] == "sync"
     assert commands[1] == "poweroff -f || reboot -p"
-
-
-def test_push_boot_image_retries_and_fails(
-    *,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    attempts: list[int] = []
-
-    def fake_run(**_: object) -> subprocess.CompletedProcess:
-        attempts.append(1)
-        return subprocess.CompletedProcess(args=[], returncode=1)
-
-    monkeypatch.setattr(mt8167_step, "run", fake_run)
-    monkeypatch.setattr(mt8167_step, "adb_shell", lambda **_: "")
-    with pytest.raises(FatalError, match="did not reach the device"):
-        mt8167_step.push_boot_image(
-            image=b"\xaa" * 10,
-            remote="/tmp/boot.img",
-        )
-    assert len(attempts) == mt8167_step.NAND_PUSH_TRIES
-
-
-def test_push_boot_image_succeeds_on_first_try(
-    *,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    pushed: list[str] = []
-
-    def fake_run(
-        **kwargs: object,
-    ) -> subprocess.CompletedProcess:
-        pushed.append(str(kwargs.get("arguments", [""])[-1]))
-        return subprocess.CompletedProcess(args=[], returncode=0)
-
-    monkeypatch.setattr(mt8167_step, "run", fake_run)
-    mt8167_step.push_boot_image(image=b"\xaa" * 10, remote="/tmp/boot.img")
-    assert len(pushed) == 1
-
-
-def test_read_back_boot_md5_raises_on_truncated(
-    *,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.setattr(mt8167_step, "adb_shell", lambda **_: "abc")
-    with pytest.raises(FatalError, match="could not be read back"):
-        mt8167_step.read_back_boot_md5(node="/dev/mtd1", size=100)
-
-
-def test_read_back_boot_md5_returns_hash(
-    *,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.setattr(
-        mt8167_step,
-        "adb_shell",
-        lambda **_: "d41d8cd98f00b204e9800998ecf8427e  -\n",
-    )
-    result = mt8167_step.read_back_boot_md5(node="/dev/mtd1", size=100)
-    assert result == "d41d8cd98f00b204e9800998ecf8427e"
 
 
 def test_read_host_adb_key_raises_when_missing(
@@ -1084,8 +1137,8 @@ def test_the_wrong_bootloader_is_refused(*, monkeypatch: pytest.MonkeyPatch) -> 
 
 
 def test_the_wrong_product_is_refused(*, monkeypatch: pytest.MonkeyPatch) -> None:
-    arm(monkeypatch=monkeypatch, values={**STOCK, "product": "OKAYCRUMPET"})
-    with pytest.raises(FatalError, match="OKAYDOEBRITE"):
+    arm(monkeypatch=monkeypatch, values={**STOCK, "product": "CRUMPET"})
+    with pytest.raises(FatalError, match="DOEBRITE"):
         mt8167_step.gate(unlock=doebrite.ECHO_MT8167_V1_0_3)
 
 
@@ -1122,7 +1175,6 @@ def test_write_boot_slot_full_flow(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     image = b"\xaa" * 256
-    md5 = hashlib.md5(image, usedforsecurity=False).hexdigest()
     steps: list[str] = []
     monkeypatch.setattr(mt8167_step, "say", lambda **_: None)
     monkeypatch.setattr(
@@ -1137,31 +1189,21 @@ def test_write_boot_slot_full_flow(
     )
     monkeypatch.setattr(
         mt8167_step,
-        "push_boot_image",
-        lambda **_: steps.append("push"),
-    )
-    monkeypatch.setattr(
-        mt8167_step,
-        "erase_boot_slot",
-        lambda **_: steps.append("erase"),
-    )
-    monkeypatch.setattr(
-        mt8167_step,
-        "nand_write_boot",
+        "nand_write_blocks",
         lambda **_: steps.append("write"),
     )
     monkeypatch.setattr(
         mt8167_step,
-        "flush_boot_caches",
+        "flush_caches",
         lambda: steps.append("flush"),
     )
     monkeypatch.setattr(
         mt8167_step,
-        "read_back_boot_md5",
-        lambda **_: md5,
+        "verify_full",
+        lambda **_: steps.append("verify"),
     )
     mt8167_step.write_boot_slot(image=image, slot="b")
-    assert steps == ["push", "erase", "write", "flush"]
+    assert steps == ["write", "flush", "verify"]
 
 
 def test_write_boot_slot_raises_on_mismatch(
@@ -1179,14 +1221,12 @@ def test_write_boot_slot_raises_on_mismatch(
         "mtd_partition",
         lambda **_: "/dev/mtd1",
     )
-    monkeypatch.setattr(mt8167_step, "push_boot_image", lambda **_: None)
-    monkeypatch.setattr(mt8167_step, "erase_boot_slot", lambda **_: None)
-    monkeypatch.setattr(mt8167_step, "nand_write_boot", lambda **_: None)
-    monkeypatch.setattr(mt8167_step, "flush_boot_caches", lambda: None)
+    monkeypatch.setattr(mt8167_step, "nand_write_blocks", lambda **_: None)
+    monkeypatch.setattr(mt8167_step, "flush_caches", lambda: None)
     monkeypatch.setattr(
         mt8167_step,
-        "read_back_boot_md5",
-        lambda **_: "0" * 32,
+        "verify_full",
+        _raise_mismatch,
     )
     with pytest.raises(FatalError, match="read-back mismatch"):
         mt8167_step.write_boot_slot(image=b"\xaa", slot="b")

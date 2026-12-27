@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-import hashlib
+import struct
 import types
 from typing import TYPE_CHECKING
 
@@ -150,6 +150,20 @@ def test_ensure_rejects_an_unlocked_device() -> None:
         )
 
 
+def test_exploit_transfers_builds_the_right_number_of_packets() -> None:
+    chunks = list(transport.exploit_transfers(entry_thumb=0x45971001))
+    assert len(chunks) == transport.SPLIT + 1
+    total = sum(len(c) for c in chunks)
+    assert total == (transport.SPLIT + 4) * transport.PACKET
+
+
+def test_exploit_transfers_embeds_entry_thumb() -> None:
+    blob = b"".join(transport.exploit_transfers(entry_thumb=0x45971001))
+    offset = transport.FAKE_REQUEST - transport.COMMAND_BUFFER + 8
+    (embedded,) = struct.unpack_from("<I", blob, offset)
+    assert embedded == 0x45971001
+
+
 def test_getvar_rejects_a_failure() -> None:
     with pytest.raises(FatalError, match="rejected getvar"):
         session_over([b"FAILnope"]).getvar(name="product")
@@ -170,16 +184,11 @@ def test_hand_off_runs_the_sequence() -> None:
         *([FakeTimeoutError] * transport.IDLE_LIMIT),
     ]
     fastboot = session_over(reads)
-    assert fastboot.hand_off(board="crumpet", payload=b"\x00" * 32) == ["telemetry"]
-    assert len(fastboot.device.writes) >= transport.HANDOFF_SPLIT + 1
-
-
-def test_handoff_blob_is_pinned() -> None:
-    blob = transport.handoff_blob()
-    assert (
-        len(blob) == transport.HANDOFF_SPLIT * transport.PACKET + transport.PACKET * 4
+    result = fastboot.hand_off(
+        board="crumpet", entry_thumb=0x45971001, payload=b"\x00" * 32
     )
-    assert hashlib.sha256(blob).hexdigest() == transport.HANDOFF_SHA
+    assert result == ["telemetry"]
+    assert len(fastboot.device.writes) >= transport.SPLIT + 1
 
 
 def test_response_times_out() -> None:
@@ -189,12 +198,6 @@ def test_response_times_out() -> None:
 
 def test_telemetry_stops_on_a_usb_error() -> None:
     assert session_over([FakeUSBError]).telemetry() == []
-
-
-def test_transfers_split_the_blob() -> None:
-    chunks = list(transport.transfers())
-    assert len(chunks) == transport.HANDOFF_SPLIT + 1
-    assert b"".join(chunks) == transport.handoff_blob()
 
 
 def test_validate_rejects_a_bad_endpoint() -> None:
