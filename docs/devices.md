@@ -131,7 +131,7 @@ alone takes.
 
 | ships in | `lk_build_desc` | `pl_build_desc` | TEE | anti-rollback PL, TEE, LK | fastbrick image |
 | --- | --- | --- | --- | --- | --- |
-| Fire OS 6 8338 to 8888 | `2c3569d-20260617_045829` | `bd7ae89-20221003_215949` | [6](#tee-images) | 0x0005, 0x0102, 0x0001 | `fastbrick-20260617.img` |
+| Fire OS 6 8338 to 8897 | `2c3569d-20260617_045829` | `bd7ae89-20221003_215949` | [6](#tee-images) | 0x0005, 0x0102, 0x0001 | `fastbrick-20260617.img` |
 | Fire OS 6 4929 to 8149, except 5041 | `63cb91b-20221007_072309` | `bd7ae89-20221003_215949` | [5](#tee-images) | 0x0005, 0x0102, 0x0001 | `fastbrick-20221007.img` |
 | Fire OS 6 4405 to 4781, and 5041 | `63cb91b-20221007_072309` | `bd7ae89-20221003_215949` | [4](#tee-images) | 0x0005, 0x0102, 0x0001 | `fastbrick-20221007.img` |
 | Fire OS 6 4310, 4313, 4315 | `41fb3ce-20221007_151724` | `919cae9-20221006_203733` | [3](#tee-images) | 0x0005, 0x0102, 0x0001 | `fastbrick-20221007.img`, v2.0.0's |
@@ -252,7 +252,7 @@ what this device alone does.
 
 | ships in | `lk_build_desc` | `pl_build_desc` | TEE | anti-rollback PL, TEE, LK | fastbrick image |
 | --- | --- | --- | --- | --- | --- |
-| Fire OS 6 8338 to 8888 | `2c3569d-20260617_051433` | `bd7ae89-20221003_221237` | [3](#tee-images-1) | 0x0005, 0x0102, 0x0001 | `fastbrick-20260617.img` |
+| Fire OS 6 8338 to 8897 | `2c3569d-20260617_051433` | `bd7ae89-20221003_221237` | [3](#tee-images-1) | 0x0005, 0x0102, 0x0001 | `fastbrick-20260617.img` |
 | Fire OS 6 4929 to 8149 | `63cb91b-20221007_073612` | `bd7ae89-20221003_221237` | [2](#tee-images-1) | 0x0005, 0x0102, 0x0001 | `fastbrick-20221007.img` |
 | Fire OS 6 4305, 4315 | `41fb3ce-20221007_153017` | `919cae9-20221006_205014` | [4](#tee-images-1) | 0x0005, 0x0102, 0x0001 | `fastbrick.img` |
 | Fire OS 5.5.5.4 | `59779ca-20220524_183401` | `642551b-20211203_021230` | [1](#tee-images-1) | 0x0005, 0x0102, 0x0001 | `fastbrick-20220524.img` |
@@ -279,8 +279,8 @@ what this device alone does.
   8338 in 13 s, and from a locked 8344 and a locked 8349 in 8 s each, rooting
   each build in place in 2 min 42 s, 1 min 10 s and 1 min 10 s. So the mapping
   that payload's tail predicted holds on an Echo, as biscuit's
-  `fastbrick-20260617.img` did on a Dot, and it covers three of the four
-  builds that share the LK.
+  `fastbrick-20260617.img` did on a Dot, and it covers four of the five
+  builds that share the LK: 8888 unlocked with it on 2026-12-02.
 - Radars also ship builds that ftvdb lacks. One bought second-hand held Fire OS
   6.5.7.0 (NS6570/6071) in slot b, read on 2026-11-04. Its stock fastboot gave
   `63cb91b-20221007_073612` and anti-rollback 0x0005, 0x0102, 0x0001, the 4929
@@ -411,7 +411,7 @@ reaches it.
 
 | ships in | `lk_build_desc` | `pl_build_desc` | TEE | anti-rollback PL, TEE, LK | fastbrick image |
 | --- | --- | --- | --- | --- | --- |
-| Fire OS 6 8848 to 8892 | `fbacd25-20260415_110052` | `8d92e82-20260415_110052` | [2](#tee-images-2) | 0x0001, 0x0102, 0x0001 | `fastbrick.img` |
+| Fire OS 6 8848 to 8897 | `fbacd25-20260415_110052` | `8d92e82-20260415_110052` | [2](#tee-images-2) | 0x0001, 0x0102, 0x0001 | `fastbrick.img` |
 | Fire OS 6 6074 to 8151 | `44072a3-20240709_164449` | `79a3b50-20231019_080950` | [1](#tee-images-2) | 0x0001, 0x0102, 0x0001 | `fastbrick.img` |
 
 - **Fire OS 6575.1 brings crown's second bootloader set.** The 21 builds from
@@ -421,11 +421,11 @@ reaches it.
 - **Crown keeps that set from 8851 on, where checkers and cronos go back.**
   Both of those ship 8848's 2026-04-15 LK and TEE in 8848 alone and revert to
   the older pair from 8851 on, so a build number does not order their
-  bootloaders. Crown's 8851, 8890 and 8892 are byte-identical to its 8848 in
+  bootloaders. Crown's builds from 8851 on are byte-identical to its 8848 in
   both images, read from the OTA, so the caveat those two carry does not apply
   here.
 - Within one preloader commit the images differ only in boot0's GPT, as on
-  biscuit: 87 bytes, all between offsets 1031696 and 1048155. Across the
+  biscuit: 86 or 87 bytes, all between offsets 1031696 and 1048155. Across the
   commits they differ in 254165 bytes from offset 4128 on, so 8848 carries new
   preloader code and not another GPT.
 - Crown has one slot: one `boot` and one `lk`. Each OTA writes its TEE to both
@@ -490,7 +490,7 @@ The Echo Dot (3rd Generation) Refresh of 2019 is a different device, model
 
 | ships in | `lk_build_desc` | `pl_build_desc` | TEE | anti-rollback PL, TEE, LK |
 | --- | --- | --- | --- | --- |
-| Fire OS 6 6176 to 8888, except 6813 | `6f7225e-20230407_013816` | `20231103_081354` | [3](#tee-images-3) | 0x0001, 0x0001, 0x0001 |
+| Fire OS 6 6176 to 8897, except 6813 | `6f7225e-20230407_013816` | `20231103_081354` | [3](#tee-images-3) | 0x0001, 0x0001, 0x0001 |
 | Fire OS 6 6009 to 6086, and 6813 | `6f7225e-20230407_013816` | `20231103_081354` | [2](#tee-images-3) | 0x0001, 0x0001, 0x0001 |
 | Fire OS 6 5531 | `6f7225e-20230407_013816` | `20231103_081354` | [4](#tee-images-3) | 0x0001, 0x0001, 0x0001 |
 | Fire OS 6 4936 | `6f7225e-20230407_013816` | `20230726_074325` | [4](#tee-images-3) | 0x0001, 0x0001, 0x0001 |
@@ -507,10 +507,10 @@ The Echo Dot (3rd Generation) Refresh of 2019 is a different device, model
   `Build Time` string alone, as crumpet's is. A donut in fastboot reports the
   commit as well, and
   [measurements.md](measurements.md#a-stock-echo-dot-3rd-generation-in-fastboot)
-  says where the two readings meet. Six preloaders ship across the 29: 1895's,
+  says where the two readings meet. Six preloaders ship across the 30: 1895's,
   and one that 2582 and 2966 share, each of 147456 bytes, and four of 151552
   bytes. 4655 has one, 4769 and 4774 share
-  one, 4936 has one, and 5531 and the twenty-one builds after it ship the same
+  one, 4936 has one, and 5531 and the twenty-two builds after it ship the same
   one byte for byte. 1895's preloader and its LK carry one timestamp between
   them. Where biscuit's and radar's preloaders of one row differ only in
   boot0's GPT, donut's five are five builds, so the rows above split where one
@@ -584,7 +584,7 @@ kit here unlocks it, and no route reaches it.
 
 | ships in | `lk_build_desc` | `pl_build_desc` | TEE | anti-rollback PL, TEE, LK |
 | --- | --- | --- | --- | --- |
-| Fire OS 6 6176 to 8888, except 6813 | `6f7225e-20230407_002912` | `20231103_072325` | [4](#tee-images-4) | `<not found>`, 0x0001, 0x0001 |
+| Fire OS 6 6176 to 8897, except 6813 | `6f7225e-20230407_002912` | `20231103_072325` | [4](#tee-images-4) | `<not found>`, 0x0001, 0x0001 |
 | Fire OS 6 6009 to 6086, and 6813 | `6f7225e-20230407_002912` | `20231103_072325` | [3](#tee-images-4) | `<not found>`, 0x0001, 0x0001 |
 | Fire OS 6 4955 | `6f7225e-20230407_002912` | `20230726_065225` | [2](#tee-images-4) | `<not found>`, 0x0001, 0x0001 |
 | Fire OS 6 4660 | `0db8914-20221005_064411` | `20220323_062523` | [2](#tee-images-4) | `<not found>`, 0x0001, 0x0001 |
@@ -672,7 +672,7 @@ reaches it.
 
 | ships in | `lk_build_desc` | `pl_build_desc` | TEE | anti-rollback PL, TEE, LK |
 | --- | --- | --- | --- | --- |
-| Fire OS 6 6562 to 8888 | `6f7225e-20230406_233331` | `20231103_063546` | [1](#tee-images-5) | `<not found>`, 0x0001, 0x0001 |
+| Fire OS 6 6562 to 8897 | `6f7225e-20230406_233331` | `20231103_063546` | [1](#tee-images-5) | `<not found>`, 0x0001, 0x0001 |
 
 - One row covers every build. One LK, one preloader and one TEE ship across
   them, so only `boot`, `/system` and boot0's GPT change from build to build.
@@ -729,7 +729,7 @@ lists, and none is Fire OS 5. No kit here unlocks it, and no route reaches it.
 
 | ships in | `lk_build_desc` | `pl_build_desc` | TEE | anti-rollback PL, TEE, LK |
 | --- | --- | --- | --- | --- |
-| Fire OS 6 6451 to 8888 | `6f7225e-20230407_015438` | `20231103_083025` | [4](#tee-images-6) | `<not found>`, 0x0001, 0x0001 |
+| Fire OS 6 6451 to 8897 | `6f7225e-20230407_015438` | `20231103_083025` | [4](#tee-images-6) | `<not found>`, 0x0001, 0x0001 |
 | Fire OS 6 5291 | `6f7225e-20230407_015438` | `20231103_083025` | [3](#tee-images-6) | `<not found>`, 0x0001, 0x0001 |
 | Fire OS 6 3376 | `8f885ae-20210414_073038` | `20210326_053500` | [2](#tee-images-6) | `<not found>`, 0x0001, 0x0001 |
 | Fire OS 6 2784 | `929e557-20190821_070043` | `20190821_070043` | [1](#tee-images-6) | `<not found>`, 0x0001, 0x0001 |
@@ -835,7 +835,7 @@ lists, and none is Fire OS 5. No kit here unlocks it, and no route reaches it.
 
 | ships in | `lk_build_desc` | `pl_build_desc` | TEE | anti-rollback PL, TEE, LK |
 | --- | --- | --- | --- | --- |
-| Fire OS 6 8149 to 8888 | `6f7225e-20230407_030004` | `20231103_093456` | [1](#tee-images-8) | 0x0001, 0x0001, 0x0001 |
+| Fire OS 6 8149 to 8897 | `6f7225e-20230407_030004` | `20231103_093456` | [1](#tee-images-8) | 0x0001, 0x0001, 0x0001 |
 
 - lidar names a `preloader` partition, as biscuit, radar, crown, donut and
   sonar do, and `tee1` and `tee2`, as donut does. So it has 6 rows a build and
@@ -848,8 +848,8 @@ lists, and none is Fire OS 5. No kit here unlocks it, and no route reaches it.
   versions would be found through is absent; lidar's is there, so the row
   carries a number where theirs carry `<not found>`.
 - Every build ships one LK, one preloader and one TEE, so only `boot` and
-  `/system` change between them. `/system` is 1283457024 bytes in all three, and
-  `boot` 10350592.
+  `/system` change between them. `/system` is 1283457024 bytes in every build,
+  and `boot` 10350592.
 - No lidar image is shared with any device here.
 
 ### TEE images
@@ -868,7 +868,7 @@ lists, and none is Fire OS 5. No kit here unlocks it, and no route reaches it.
 of the 6 partitions each OTA writes, for every build above, read as biscuit's
 are.
 
-- All three lidar OTAs are A/B payload OTAs, so every hash is the one in its
+- Every lidar OTA is an A/B payload OTA, so every hash is the one in its
   `payload.bin` manifest, and none carries the erased-block caveat.
 - Nothing here has looked inside a lidar, and none has been seen here.
 
@@ -921,7 +921,7 @@ Its OTAs name themselves `laser_mt8512`, so the SoC is an MT8512.
 
 | ships in | `uboot_build_time` | `tee_build_time` |
 | --- | --- | --- |
-| Fire OS 6 6562 to 8888 | `20240725_084626` | `20250814_073131` |
+| Fire OS 6 6562 to 8897 | `20240725_084626` | `20250814_073131` |
 
 - laser is the first device here with a `uboot` partition, and it is read as
   the [u-boot devices](#the-u-boot-devices) are.
@@ -961,7 +961,7 @@ flash is NAND.
 
 | ships in | `uboot_build_time` | `tee_build_time` |
 | --- | --- | --- |
-| Fire OS 6 6562 to 8888 | `20240725_070147` | `20250814_065849` |
+| Fire OS 6 6562 to 8897 | `20240725_070147` | `20250814_065849` |
 
 - brownie is read as the [u-boot devices](#the-u-boot-devices) are. It names
   four `brhgptlk` copies of 237568 bytes, a `uboot`, and no `preloader` and no
@@ -1003,7 +1003,7 @@ reaches it. Its OTAs name themselves `ganache_mt8512_nand`, as brownie's do.
 
 | ships in | `uboot_build_time` | `tee_build_time` |
 | --- | --- | --- |
-| Fire OS 6 6562 to 8888 | `20240725_092739` | `20250814_081115` |
+| Fire OS 6 6562 to 8897 | `20240725_092739` | `20250814_081115` |
 
 - ganache is brownie's clock variant and is built the same way: four
   `brhgptlk` copies of 237568 bytes, byte-identical to each other, a `uboot`,
@@ -1041,7 +1041,7 @@ lists, and none is Fire OS 5. No kit here unlocks it, and no route reaches it.
 
 | ships in | `uboot_build_time` | `tee_build_time` | `scp_build_time` | `mcupm_build_time` |
 | --- | --- | --- | --- | --- |
-| Fire OS 6 8149 to 8888 | `20260407_032735` | `20260407_032753` | `20250924_152946` | `20220314_214943` |
+| Fire OS 6 8149 to 8897 | `20260407_032735` | `20260407_032753` | `20250924_152946` | `20220314_214943` |
 | Fire OS 6 7577 | `20260529_044925` | `20240308_080103` | `20250924_152946` | `20220314_214943` |
 | Fire OS 6 6562 | `20240725_072359` | `20240308_080103` | `20250924_152946` | `20220314_214943` |
 | Fire OS 6 4936 | `20230921_191115` | `20230810_072707` | `20230818_152703` | `20220314_214943` |
@@ -1093,7 +1093,7 @@ reaches it.
 
 | ships in | `uboot_build_time` | `tee_build_time` | `scp_build_time` | `mcupm_build_time` |
 | --- | --- | --- | --- | --- |
-| Fire OS 6 6562 to 8888 | `20240725_090705` | `20240308_084051` | `20250924_152946` | `20220314_215607` |
+| Fire OS 6 6562 to 8897 | `20240725_090705` | `20240308_084051` | `20250924_152946` | `20220314_215607` |
 
 - cheesecake is cannoli's clock variant and carries the same partitions,
   `scp` and `mcupm` included, with boot0 copies that open `NANDCFG!` and are
@@ -1131,7 +1131,7 @@ lists, and none is Fire OS 5. No kit here unlocks it, and no route reaches it.
 
 | ships in | `uboot_build_time` | `tee_build_time` | `scp_build_time` | `mcupm_build_time` |
 | --- | --- | --- | --- | --- |
-| Fire OS 6 6562 to 8888 | `20240725_082159` | `20240308_082058` | `20250924_152946` | `20220814_214919` |
+| Fire OS 6 6562 to 8897 | `20240725_082159` | `20240308_082058` | `20250924_152946` | `20220814_214919` |
 
 - churro carries cannoli's partitions, `scp` and `mcupm` included, with four
   `brhgptlk` copies that open `NANDCFG!`, are byte-identical to each other and
@@ -1174,16 +1174,16 @@ it.
 | ships in | `lk_build_desc` | `pl_build_desc` | TEE | anti-rollback PL, TEE, LK |
 | --- | --- | --- | --- | --- |
 | Fire OS 6 8848 | `fbacd25-20260415_104418` | `8d92e82-20260415_104418` | [3](#tee-images-15) | 0x0001, 0x0103, 0x0001 |
-| Fire OS 6 6086 to 8892, except 8848 | `44072a3-20240709_170103` | `79a3b50-20231019_082513` | [2](#tee-images-15) | 0x0001, 0x0103, 0x0001 |
+| Fire OS 6 6086 to 8897, except 8848 | `44072a3-20240709_170103` | `79a3b50-20231019_082513` | [2](#tee-images-15) | 0x0001, 0x0103, 0x0001 |
 | Fire OS 6 2264 | `cd178e6-20190703_190118` | `d14f08f-20190512_232119` | [1](#tee-images-15) | 0x0001, 0x0102, 0x0001 |
 
 - checkers is the second screen here, after crown. Its OTAs are block
   OTAs, read exactly as biscuit's are: `boot.img`, `images/lk.bin`,
   `images/preloader.img`, `images/tz.img` and `system.new.dat`, so 5 rows a
   build.
-- **8848 carries a newer bootloader than 8851, 8890 and 8892.** All four are
+- **8848 carries a newer bootloader than the builds after it.** All are
   Fire OS 6575.1, and 8848's LK and preloader are built on 2026-04-15 where
-  the other three ship the LK of 2024-07-09. So a build number does not order
+  8851 and later ship the LK of 2024-07-09. So a build number does not order
   the bootloaders, as it does not on cannoli.
 - 8848's LK and preloader carry one timestamp, `20260415_104418`, under two
   commits, as cronos' 8848 row and biscuit's 5.5.5.4 row do. No other row here
@@ -1224,7 +1224,7 @@ is Fire OS 5. No kit here unlocks it, and no route reaches it.
 
 | ships in | `lk_build_desc` | `pl_build_desc` | TEE | anti-rollback PL, TEE, LK |
 | --- | --- | --- | --- | --- |
-| Fire OS 6 6176 to 8888 | `6f7225e-20230407_010559` | `20231103_074138` | [4](#tee-images-16) | `<not found>`, 0x0001, 0x0001 |
+| Fire OS 6 6176 to 8897 | `6f7225e-20230407_010559` | `20231103_074138` | [4](#tee-images-16) | `<not found>`, 0x0001, 0x0001 |
 | Fire OS 6 6009, 6071 | `6f7225e-20230407_010559` | `20231103_074138` | [3](#tee-images-16) | `<not found>`, 0x0001, 0x0001 |
 | Fire OS 6 5413, 5555 | `6f7225e-20230407_010559` | `20231103_074138` | [2](#tee-images-16) | `<not found>`, 0x0001, 0x0001 |
 | Fire OS 6 4390, 4660 | `0db8914-20221005_065716` | `20220323_063735` | [2](#tee-images-16) | `<not found>`, 0x0001, 0x0001 |
@@ -1281,7 +1281,7 @@ an Input.
 
 | ships in | `lk_build_desc` | `pl_build_desc` | TEE | anti-rollback PL, TEE, LK |
 | --- | --- | --- | --- | --- |
-| Fire OS 6 6173 to 8888 | `6f7225e-20230407_012241` | `20231103_075849` | [3](#tee-images-17) | 0x0001, 0x0001, 0x0001 |
+| Fire OS 6 6173 to 8897 | `6f7225e-20230407_012241` | `20231103_075849` | [3](#tee-images-17) | 0x0001, 0x0001, 0x0001 |
 | Fire OS 6 5999 to 6086 | `6f7225e-20230407_012241` | `20231103_075849` | [2](#tee-images-17) | 0x0001, 0x0001, 0x0001 |
 | Fire OS 6 5411 | `6f7225e-20230407_012241` | `20231103_075849` | [1](#tee-images-17) | 0x0001, 0x0001, 0x0001 |
 
@@ -1327,7 +1327,7 @@ it.
 
 | ships in | `lk_build_desc` | `pl_build_desc` | TEE | anti-rollback PL, TEE, LK |
 | --- | --- | --- | --- | --- |
-| Fire OS 6 8149 to 8888 | `6f7225e-20230407_021107` | `20231103_084705` | [1](#tee-images-18) | 0x0001, 0x0001, 0x0001 |
+| Fire OS 6 8149 to 8897 | `6f7225e-20230407_021107` | `20231103_084705` | [1](#tee-images-18) | 0x0001, 0x0001, 0x0001 |
 
 - octave is read as [donut](#donut) is, so 6 rows a build.
 - One LK, one preloader and one TEE ship across every build, so only `boot` and
@@ -1361,7 +1361,7 @@ is Fire OS 5. No kit here unlocks it, and no route reaches it.
 
 | ships in | `lk_build_desc` | `pl_build_desc` | TEE | anti-rollback PL, TEE, LK |
 | --- | --- | --- | --- | --- |
-| Fire OS 6 8149 to 8888 | `6f7225e-20230407_022624` | `20231103_090209` | [1](#tee-images-19) | 0x0001, 0x0001, 0x0001 |
+| Fire OS 6 8149 to 8897 | `6f7225e-20230407_022624` | `20231103_090209` | [1](#tee-images-19) | 0x0001, 0x0001, 0x0001 |
 
 - pablo is read as [donut](#donut) is, so 6 rows a build.
 - One LK, one preloader and one TEE ship across every build, so only `boot` and
@@ -1469,7 +1469,7 @@ the route.
 | ships in | `lk_build_desc` | `pl_build_desc` | TEE | anti-rollback PL, TEE, LK |
 | --- | --- | --- | --- | --- |
 | Fire OS 6 8848 | `fbacd25-20260415_111709` | `8d92e82-20260415_111709` | [2](#tee-images-22) | `<not found>`, 0x0104, 0x0103 |
-| Fire OS 6 6208 to 8892, except 8848 | `44072a3-20240709_162755` | `79a3b50-20231019_075356` | [1](#tee-images-22) | `<not found>`, 0x0104, 0x0103 |
+| Fire OS 6 6208 to 8897, except 8848 | `44072a3-20240709_162755` | `79a3b50-20231019_075356` | [1](#tee-images-22) | `<not found>`, 0x0104, 0x0103 |
 | Fire OS 6 5411 | `3c87b1c-20220128_013456` | `79a3b50-20231019_075356` | [1](#tee-images-22) | `<not found>`, 0x0104, 0x0103 |
 
 - cronos is checkers' successor and ships the same block OTAs, read as
@@ -1482,7 +1482,7 @@ the route.
   is in no cronos preloader, so the column says `<not found>` though the OTA
   is a block OTA and carries `images/preloader.img` whole.
 - **8848 again carries the newer bootloader**, as on checkers: an LK and a
-  preloader of 2026-04-15 against the 2024-07-09 LK that 8851 to 8892 ship,
+  preloader of 2026-04-15 against the 2024-07-09 LK that 8851 to 8897 ship,
   with one timestamp under two commits. checkers builds its pair 32 minutes
   earlier than cronos builds its own.
 - checkers, cronos and crown share the preloader commit `79a3b50` and the LK
@@ -2097,3 +2097,35 @@ and this section covers what the 17 have in common.
   through the fastbrick, TWRP and boot-root, and the install keeps 8888 rather
   than replacing it, so the rebuilt preloader chains as the build before it
   does.
+
+## Fire OS 6575.1 build 8897
+
+Amazon posted build 8897, `NS65751/8897`, version code 0013759594884, on
+2026-12-29. One build covers 20 of the Echoes here: the 17 that took 8888, and
+crown, checkers and cronos, which were on 8892. All 20 OTAs were read on
+2027-01-01 from Amazon's CDN. ftvdb lists all 20, with the same MD5s. Each
+device's section above covers 8897. This section compares it with 8888 on the 17
+and with 8892 on the three screens.
+
+- **No LK, u-boot, TEE, `scp` or `mcupm` partition image changes.** Each is
+  byte-identical to the one in the device's previous build, so every build
+  description and anti-rollback value in the tables above still describes it.
+- **The preloader changes on nine devices, in its GPT alone.** They are
+  biscuit, radar, crown, checkers, cronos, croissant, crumpet, doebrite and
+  pascal. Every byte that differs is in the disk GUID, a partition GUID or one
+  of the two CRCs over them. The partitions keep their names and LBAs, and the
+  preloader code is the same. cupcake, donut, lidar, octave and pablo carry
+  their previous preloader unchanged.
+- **`boot` is a rebuild on all 20.** Each kernel keeps its version and its
+  length and differs in 70 to 201 bytes, its build date and host among them. In
+  the ramdisk only `default.prop` and `selinux_version` differ, by build number,
+  date, host and fingerprint.
+- **`/system` holds what is new, and adds and removes no file.** Multi-room
+  music corrects its timing after an underrun on all 20. Crown, checkers, cronos,
+  cupcake, lidar, octave and pablo take an Audio Normalization setting from
+  Alexa. `adbd`, the init scripts and the SELinux policy do not change. The
+  security patch level stays 2026-03-01.
+- cannoli, cheesecake and churro also hold a TEE in `/system/etc/tee.img`. That
+  one changes, where their `tee1` and `tee2` do not.
+- No image is shared between devices beyond the `reserve_` padding, as in 8888.
+- No Echo here has run 8897, and no route installs it.
