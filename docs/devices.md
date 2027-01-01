@@ -279,8 +279,8 @@ what this device alone does.
   8338 in 13 s, and from a locked 8344 and a locked 8349 in 8 s each, rooting
   each build in place in 2 min 42 s, 1 min 10 s and 1 min 10 s. So the mapping
   that payload's tail predicted holds on an Echo, as biscuit's
-  `fastbrick-20260617.img` did on a Dot, and it covers four of the five
-  builds that share the LK: 8888 unlocked with it on 2026-12-02.
+  `fastbrick-20260617.img` did on a Dot. 8888 has the same LK and unlocked with
+  it on 2026-12-02.
 - Radars also ship builds that ftvdb lacks. One bought second-hand held Fire OS
   6.5.7.0 (NS6570/6071) in slot b, read on 2026-11-04. Its stock fastboot gave
   `63cb91b-20221007_073612` and anti-rollback 0x0005, 0x0102, 0x0001, the 4929
@@ -507,10 +507,10 @@ The Echo Dot (3rd Generation) Refresh of 2019 is a different device, model
   `Build Time` string alone, as crumpet's is. A donut in fastboot reports the
   commit as well, and
   [measurements.md](measurements.md#a-stock-echo-dot-3rd-generation-in-fastboot)
-  says where the two readings meet. Six preloaders ship across the 30: 1895's,
+  says where the two readings meet. Six preloaders ship: 1895's,
   and one that 2582 and 2966 share, each of 147456 bytes, and four of 151552
   bytes. 4655 has one, 4769 and 4774 share
-  one, 4936 has one, and 5531 and the twenty-two builds after it ship the same
+  one, 4936 has one, and 5531 and every build after it ship the same
   one byte for byte. 1895's preloader and its LK carry one timestamp between
   them. Where biscuit's and radar's preloaders of one row differ only in
   boot0's GPT, donut's five are five builds, so the rows above split where one
@@ -603,7 +603,7 @@ kit here unlocks it, and no route reaches it.
   12 and 13: the block each copy is written to. The GPT names them at LBA 0,
   1024, 2048 and 3072. So a hash of `brhgptpl_1` never equals a hash of
   `brhgptpl_0`, and comparing one against the other's is a false difference.
-- Four preloaders ship across the 19, each 151552 bytes: 3252's, 4307's, which
+- Four preloaders ship, each 151552 bytes: 3252's, 4307's, which
   4660 shares, 4955's, and one in every build from 6009. None carries a
   commit, so `pl_build_desc` is a build timestamp alone, as donut's is. Where
   biscuit's and radar's preloaders of one row differ only in boot0's GPT,
@@ -614,9 +614,8 @@ kit here unlocks it, and no route reaches it.
   says `<not found>` rather than a number. The TEE and LK versions are read as
   biscuit's are, and both are 0x0001 in every build, as donut's are. No OTA
   raises one.
-- Four LKs ship: 3252's, 4307's, 4660's, and one in every build from 4955,
-  which is sixteen of the nineteen. 3252's is 233472 bytes and the other
-  three are 237568.
+- Four LKs ship: 3252's, 4307's, 4660's, and one in every build from 4955.
+  3252's is 233472 bytes and the other three are 237568.
 - crumpet's LK of 4955 and later and donut's of 4769 and later are built from
   one commit, `6f7225e`, 69 minutes apart. The images differ. Their preloaders
   pair up the same way: crumpet's `20230726_065225` against donut's
@@ -2128,4 +2127,3 @@ and with 8892 on the three screens.
 - cannoli, cheesecake and churro also hold a TEE in `/system/etc/tee.img`. That
   one changes, where their `tee1` and `tee2` do not.
 - No image is shared between devices beyond the `reserve_` padding, as in 8888.
-- No Echo here has run 8897, and no route installs it.

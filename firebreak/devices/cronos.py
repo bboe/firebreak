@@ -113,6 +113,10 @@ BUILDS = {
         sha256="6319b535a11cbab4d8d2a3331c894698f7dd80796fb5029547d9dcc70a621c03",
         verified=True,
     ),
+    "8897": cdn_ota(
+        path="2026/12/29/af2c776e-7050-4e10-8278-abe41d6aa23d/update-kindle-cronos-NS65751_user_8897_0013759594884.bin",
+        sha256="3495d7463e4003379525b96277017fbeff407c4d2be0cd0b749cba2cc9837575",
+    ),
 }
 CRONOS = Device(
     fastboot_mode=(

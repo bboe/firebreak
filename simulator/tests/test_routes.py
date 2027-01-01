@@ -196,7 +196,7 @@ def test_a_rook_on_an_older_build_gets_the_pinned_system(
             "biscuit",
             "fastboot",
             ["unlock", "--force"],
-            ("installing Fire OS 6 8888, second slot", "is rooted: Fire OS 6"),
+            ("installing Fire OS 6 8897, second slot", "is rooted: Fire OS 6"),
             id="biscuit-unlock",
             marks=pytest.mark.biscuit,
         ),
@@ -204,7 +204,7 @@ def test_a_rook_on_an_older_build_gets_the_pinned_system(
             "biscuit",
             "twrp",
             ["stock", "--force"],
-            ("Stock 8888 is written",),
+            ("Stock 8897 is written",),
             id="biscuit-stock",
             marks=pytest.mark.biscuit,
         ),
@@ -236,7 +236,7 @@ def test_a_rook_on_an_older_build_gets_the_pinned_system(
             "biscuit",
             "fireos5",
             ["unlock", "--no-factory-reset", "--force"],
-            ("installing Fire OS 6 8888, second slot", "is rooted: Fire OS 6"),
+            ("installing Fire OS 6 8897, second slot", "is rooted: Fire OS 6"),
             id="biscuit-fireos5-move",
             marks=pytest.mark.biscuit,
         ),
@@ -244,7 +244,7 @@ def test_a_rook_on_an_older_build_gets_the_pinned_system(
             "biscuit",
             "fastboot",
             ["unlock", "--factory-reset", "--force"],
-            ("installing Fire OS 6 8888, second slot", "is rooted: Fire OS 6"),
+            ("installing Fire OS 6 8897, second slot", "is rooted: Fire OS 6"),
             id="biscuit-factory-reset",
             marks=pytest.mark.biscuit,
         ),
@@ -424,7 +424,7 @@ def test_an_unlock_after_a_stock_write_takes_the_new_lks_fastbrick(
     said = firebreak(
         arguments=["stock", "--force"], log=tmp_path / "stock.log", seconds=1800
     )
-    assert "Stock 8888 is written" in said, verdict(said=said)
+    assert "Stock 8897 is written" in said, verdict(said=said)
     stocked = len(trace.read_bytes())
     said = firebreak(
         arguments=["unlock", "--force"], log=tmp_path / "unlock.log", seconds=1800
@@ -442,7 +442,7 @@ def test_an_unlock_after_a_stock_write_takes_the_new_lks_fastbrick(
         pytest.param(
             "biscuit",
             "8146",
-            "8888",
+            "8897",
             id="biscuit-8146-unlock",
             marks=pytest.mark.biscuit,
         ),

@@ -8,7 +8,15 @@ import pytest
 
 from firebreak import cache
 from firebreak.commands import stock
-from firebreak.devices import BISCUIT, DONUT, RADAR, TARGETS, biscuit, radar
+from firebreak.devices import (
+    BISCUIT,
+    DEFAULT_BUILDS,
+    DONUT,
+    RADAR,
+    TARGETS,
+    biscuit,
+    radar,
+)
 from firebreak.devices.biscuit import BUILDS
 from firebreak.devices.cupcake import CUPCAKE
 from firebreak.devices.rook import ROOK
@@ -569,7 +577,7 @@ def test_a_fire_os_5_route_fetches_what_it_needs_and_builds_the_system(
 @pytest.mark.parametrize(
     ("name", "build", "downloaded"),
     [
-        ("fireos6", "", "8888"),
+        ("fireos6", "", DEFAULT_BUILDS[BISCUIT]),
         ("stock", "4315", "4315"),
     ],
 )
@@ -738,11 +746,16 @@ def test_a_rooted_dot_is_left_alone_by_the_default_reset(
         ),
     }
     monkeypatch.setattr(name="stages", target=route, value=lambda: table)
-    run.said["getprop ro.build.version.name"] = "Fire OS 6575.1 (NS65751/8888)"
+    run.said["getprop ro.build.version.name"] = (
+        f"Fire OS 6575.1 (NS65751/{DEFAULT_BUILDS[BISCUIT]})"
+    )
     run.states = [route.State.UNLOCKED_BOOTED]
     route.root()
     assert ran == []
-    assert "rooted: Fire OS 6575.1 (NS65751/8888), with root adb" in said(capsys=capsys)
+    assert (
+        f"rooted: Fire OS 6575.1 (NS65751/{DEFAULT_BUILDS[BISCUIT]}), with root adb"
+        in said(capsys=capsys)
+    )
 
 
 def test_a_rooted_dot_on_a_build_it_does_not_know_keeps_its_adb(
@@ -825,8 +838,8 @@ def test_a_rooted_dot_on_an_older_build_installs_the_default_from_twrp(  # ruff:
     assert [ask["force"] for ask in asked] == [False]
     assert "replaces /system" in str(asked[0]["what"])
     assert (
-        f"runs rooted Fire OS 6 {build}. Rebooting it into TWRP to install 8888 over"
-        " it" in out
+        f"runs rooted Fire OS 6 {build}. Rebooting it into TWRP to install"
+        f" {DEFAULT_BUILDS[device]} over it" in out
     )
     assert "this run leaves its adb" not in out
     assert "on an unlocked bootloader" not in out
@@ -875,10 +888,10 @@ def test_a_rooted_dot_on_another_build_than_to_says_it_is_erased(
 @pytest.mark.parametrize(
     ("device", "version"),
     [
-        (BISCUIT, "Fire OS 6575.1 (NS65751/8888)"),
+        (BISCUIT, f"Fire OS 6575.1 (NS65751/{DEFAULT_BUILDS[BISCUIT]})"),
         (BISCUIT, "Fire OS 6.5.7.4"),
-        (DONUT, "Fire OS 6575.1 (NS65751/8888)"),
-        (RADAR, "Fire OS 6575.1 (NS65751/8888)"),
+        (DONUT, f"Fire OS 6575.1 (NS65751/{DEFAULT_BUILDS[DONUT]})"),
+        (RADAR, f"Fire OS 6575.1 (NS65751/{DEFAULT_BUILDS[RADAR]})"),
     ],
 )
 def test_a_rooted_dot_on_the_default_or_an_unknown_build_stays(
@@ -931,7 +944,9 @@ def test_a_rooted_dot_whose_adb_differs_installs_boot_root_again(  # ruff: ignor
     }
     monkeypatch.setattr(name="stages", target=route, value=lambda: table)
     run.said[read] = f"{secure}\nprop-read"
-    run.said["getprop ro.build.version.name"] = "Fire OS 6575.1 (NS65751/8888)"
+    run.said["getprop ro.build.version.name"] = (
+        f"Fire OS 6575.1 (NS65751/{DEFAULT_BUILDS[BISCUIT]})"
+    )
     run.states = [
         route.State.UNLOCKED_BOOTED,
         route.State.UNLOCKED_BOOTED,
@@ -955,7 +970,9 @@ def test_a_rooted_dot_with_adb_open_as_asked_stays(
     run.target(name="fireos6")
     monkeypatch.setattr(name="insecure_adb", target=route.ARGUMENTS, value=True)
     run.said["getprop ro.adb.secure; echo prop-read"] = "0\nprop-read"
-    run.said["getprop ro.build.version.name"] = "Fire OS 6575.1 (NS65751/8888)"
+    run.said["getprop ro.build.version.name"] = (
+        f"Fire OS 6575.1 (NS65751/{DEFAULT_BUILDS[BISCUIT]})"
+    )
     run.states = [route.State.UNLOCKED_BOOTED]
     route.root()
     out = said(capsys=capsys)

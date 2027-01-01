@@ -96,7 +96,7 @@ raised build number against Amazon's updates. Amazon's update server offered
 nothing to that number on 2026-11-11, but `otad` still runs and the hosts file
 blocks nothing.
 
-On a Fire OS 6 build older than the default, 8888, run
+On a Fire OS 6 build older than the default, which `firebreak builds` names, run
 `unlock --no-factory-reset`. It downloads the default, reboots the Echo into
 TWRP and installs it over the old build. It adds what is missing, and the Echo
 keeps its setup. The install

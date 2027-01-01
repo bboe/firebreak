@@ -167,6 +167,10 @@ BUILDS = {
         sha256="cc792b0aa4178be5a083a563fae51f40f877e60ec2310e35e897c4e7f7564aad",
         verified=True,
     ),
+    "8897": cdn_ota(
+        path="2026/12/29/16150a12-ee10-48c9-9ac3-af0a6cdd4e62/update-kindle-donut_puffin-NS65751_user_8897_0013759594884.bin",
+        sha256="c4e25423a728835d2a40a75c052930b2462423b3a0ebb3f506b1c69bc5e63671",
+    ),
 }
 BUTTON_GESTURE = (
     "Unplug it. Press and hold its action button, the circle on top, before you"

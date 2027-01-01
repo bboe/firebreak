@@ -122,6 +122,10 @@ BUILDS = {
         sha256="670f709c5651f143894e4c802f201bc5294b6f5a3d47fc3db8f4df6c6fd2cbd5",
         verified=True,
     ),
+    "8897": cdn_ota(
+        path="2026/12/29/b3356cbb-7449-4232-9877-c71634e2b932/update-kindle-cupcake-NS65751_user_8897_0013759594884.bin",
+        sha256="a7cced4fd49bb1ba1fac0888457027b1d311104f5ca449d2a753b1d171473668",
+    ),
 }
 DEFAULT_BUILD = "8888"
 
@@ -194,7 +198,7 @@ KAMAKIRI_V1_0_0 = Unlock(
     version="1.0.0",
 )
 CONFIG = DeviceConfig(
-    adb_off_builds=frozenset({"8338", "8888"}),
+    adb_off_builds=frozenset({"8338", "8888", "8897"}),
     builds=BUILDS,
     default_build=DEFAULT_BUILD,
     default_target=FIREOS6,
