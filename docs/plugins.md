@@ -111,7 +111,7 @@ downgrade reads it to tell a Dot already on v1.1.0, and the bootrom step to
 tell that its unlock took. Everywhere else an LK is its own description: the payload
 map is keyed by it, so the map's dates can be read against the image names.
 A name for one build that ships an LK would be a second fact to keep right,
-where one LK ships in as many as 34 builds.
+where one LK ships in many builds.
 
 A device's `fireos5_chain` is the earlier amonet it can be on, and the one
 place that LK is read. It is a `FireOs5Chain`: the LK, the TWRP version its

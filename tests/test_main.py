@@ -580,7 +580,7 @@ def test_stock_takes_force(*, monkeypatch: pytest.MonkeyPatch) -> None:
 @pytest.mark.parametrize(
     argnames=("arguments", "device", "build"),
     argvalues=[
-        (["stock"], BISCUIT, "8888"),
+        (["stock"], BISCUIT, "8897"),
         (["stock", "4315"], BISCUIT, "4315"),
         (["unlock", "fireos6"], BISCUIT, ""),
         (["stock"], RADAR, "8888"),
@@ -604,7 +604,7 @@ def test_the_build_each_target_gets(
 def test_the_builds_list_gives_each_device_a_block_newest_first() -> None:
     blocks = main.builds_list().split("\n\n")
     assert [block.partition("\n")[0] for block in blocks] == [
-        "Echo Dot (2nd Generation), 8888 when left out:",
+        "Echo Dot (2nd Generation), 8897 when left out:",
         "Echo Show 5 (2nd Generation), 8892 when left out:",
         "Echo Input, 8888 when left out:",
         "Echo Dot (3rd Generation), 8888 when left out:",
@@ -613,7 +613,8 @@ def test_the_builds_list_gives_each_device_a_block_newest_first() -> None:
         "Echo Link, 5411 when left out:",
     ]
     donut = blocks[3].split("\n")[1:]
-    assert donut[0] == "  8888          Fire OS 6575.1"
+    assert donut[0] == "  8897          Fire OS 6575.1, not yet verified on hardware"
+    assert donut[1] == "  8888          Fire OS 6575.1"
     assert donut[-1] == "  1895          Fire OS 6.5.2.9"
 
 
@@ -644,7 +645,7 @@ def test_the_help_lists_each_device_s_targets_its_default_first() -> None:
 
 def test_the_stock_help_names_each_default_and_the_builds_command() -> None:
     text = " ".join(main.stock_builds_help().split())
-    assert "8888 on the Echo Dot (2nd Generation)" in text
+    assert "8897 on the Echo Dot (2nd Generation)" in text
     assert "8888 on the Echo (2nd Generation)" in text
     assert "8888 on the Echo Dot (3rd Generation)" in text
     assert "`firebreak builds` lists every build" in text

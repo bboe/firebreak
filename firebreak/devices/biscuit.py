@@ -300,8 +300,13 @@ BUILDS = {
         sha256="9c6cda9fcad6dd5cc267bdcbf8fcb0b1db245fe34ef92b3f8b323a3f6cc44238",
         verified=True,
     ),
+    "8897": cdn_ota(
+        path="2026/12/29/a470775f-03ae-4da9-8d97-bfcbacb05658/update-kindle-biscuit_puffin-NS65751_user_8897_0013759594884.bin",
+        sha256="46a441a7e5612d932fb3007d79842dd5960b473ac33c071e194384b7c394950a",
+        verified=True,
+    ),
 }
-DEFAULT_BUILD = "8888"
+DEFAULT_BUILD = "8897"
 FASTBOOT_MODE = (
     "Unplug the USB cable, press and hold the action button (the one with a dot),"
     " plug the cable back in, and let go when the light ring turns green. A"

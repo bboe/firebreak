@@ -19,7 +19,7 @@ from typing import TYPE_CHECKING
 import pytest
 from conftest import ADB_KEY
 
-from firebreak.devices import BISCUIT, DONUT, RADAR, TARGETS, biscuit
+from firebreak.devices import BISCUIT, DEFAULT_BUILDS, DONUT, RADAR, TARGETS, biscuit
 from firebreak.devices.cupcake import CUPCAKE
 from firebreak.devices.rook import BUILD, ROOK
 from firebreak.plugin import FireOs6
@@ -626,7 +626,7 @@ def test_a_one_slot_reset_keeps_only_a_rooted_target_build(  # ruff: ignore[too-
 def test_a_rooted_build_is_erased_only_where_the_reset_is_explicit(
     *, adb: FakeAdb, monkeypatch: pytest.MonkeyPatch, unknown: bool
 ) -> None:
-    build = "8999" if unknown else "8888"
+    build = "8999" if unknown else DEFAULT_BUILDS[BISCUIT]
     name = f"Fire OS 6575.1 (NS65751/{build})"
     adb.answers["build-ok"] = [
         f"mount-ok\nro.build.version.name={name}\nrooted-slot\nbuild-ok"
@@ -635,7 +635,7 @@ def test_a_rooted_build_is_erased_only_where_the_reset_is_explicit(
         with pytest.raises(FatalError, match="does not know"):
             install.kept_build(slot="a")
     else:
-        assert install.kept_build(slot="a") == "8888"
+        assert install.kept_build(slot="a") == build
     monkeypatch.setattr(name="reset_rooted", target=wipe.ARGUMENTS, value=True)
     assert not install.kept_build(slot="a")
 
@@ -858,13 +858,13 @@ def test_an_upgrade_is_confirmed_once_per_run(
     install.confirm_upgrade(build="4315")
     install.confirm_upgrade(build="4315")
     assert [ask["force"] for ask in asked] == [True]
-    assert "Fire OS 6 8888 over it" in str(asked[0]["what"])
+    assert f"Fire OS 6 {DEFAULT_BUILDS[BISCUIT]} over it" in str(asked[0]["what"])
 
 
 @pytest.mark.parametrize(
     ("build", "confirmed", "moved", "stock_seen"),
     [
-        ("8888", False, False, False),
+        (DEFAULT_BUILDS[BISCUIT], False, False, False),
         ("4315", False, True, False),
         ("8349", True, False, False),
         ("8349", False, False, True),
@@ -1717,9 +1717,8 @@ def test_fire_os_6_patches_the_installed_build_unless_reset(
 ) -> None:
     monkeypatch.setattr(name="factory_reset", target=wipe.ARGUMENTS, value=False)
     adb.answers["bcbtool get_active"] = ["0\nb\nslot-ok"]
-    adb.answers["build-ok"] = [
-        "mount-ok\nro.build.version.name=Fire OS 6575.1 (NS65751/8888)\nbuild-ok"
-    ]
+    name = f"Fire OS 6575.1 (NS65751/{DEFAULT_BUILDS[BISCUIT]})"
+    adb.answers["build-ok"] = [f"mount-ok\nro.build.version.name={name}\nbuild-ok"]
     install.stage_install_fireos6()
     assert [remote for _, remote in pushed] == [
         "/sdcard/boot-root.zip",
@@ -1860,6 +1859,13 @@ def test_fire_os_6_roots_a_build_newer_than_the_target_in_place(
     pushed: list[tuple[pathlib.Path, str]],
 ) -> None:
     monkeypatch.setattr(name="factory_reset", target=wipe.ARGUMENTS, value=False)
+    monkeypatch.setattr(
+        name="target",
+        target=wipe.ARGUMENTS,
+        value=dataclasses.replace(
+            TARGETS[BISCUIT]["fireos6"], installs=FireOs6(build="8349")
+        ),
+    )
     adb.answers["bcbtool get_active"] = ["0\na\nslot-ok"]
     adb.answers["build-ok"] = [
         "mount-ok\nro.build.version.name=Fire OS 6575.1 (NS65751/8888)\nbuild-ok"

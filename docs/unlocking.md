@@ -1886,7 +1886,7 @@ unlock's, not the stock bytes.
 | --- | --- | --- |
 | `unlock fireos5` | amonet v1.1.0, TWRP 3.7.0_9-bboe2, rooted Fire OS 5.5.5.4 | amonet-fireos5-bboe-booted |
 | `unlock fireos5 [--no-factory-reset]` on the Echo Spot | amonet-rook v2.0.0's TWRP, root adb on Fire OS 5.5.6.9-9181 (690918120), the Echo erased and `/system` written; with `--no-factory-reset`, its `/system` written only over an older build | rooted |
-| `unlock fireos6 [--no-factory-reset]`, the default | amonet v2.0.1's TWRP, `boot-root.zip` on the default build, 8888, in both slots, the Echo erased; with `--no-factory-reset`, on the Fire OS 6 installed, 8888 installed over an older one | unlocked-booted |
+| `unlock fireos6 [--no-factory-reset]`, the default | amonet v2.0.1's TWRP, `boot-root.zip` on the default build in both slots, the Echo erased; with `--no-factory-reset`, on the Fire OS 6 installed, the default installed over an older one | unlocked-booted |
 | `unlock fireos6 --to BUILD [--no-factory-reset]` | the same on `BUILD`; with `--no-factory-reset`, refused over a newer build | unlocked-booted |
 | `stock [BUILD]` | Amazon's Fire OS 6 `BUILD`, the default build when left out, the whole Echo erased | stock-booted |
 
@@ -2554,17 +2554,17 @@ like the others, so every state has a route to it: a rooted Echo goes to
 recovery, amonet v1.1.0's fastboot gets amonet v1.1.0's TWRP, Fire OS 5's
 locked fastboot gets the fastbrick, and in any TWRP the restore runs.
 
-- Only `stock` takes a `BUILD`, and without one it installs the default,
-  8888. The run downloads the build before it touches the Echo, except a
+- Only `stock` takes a `BUILD`, and without one it installs the device's
+  default. The run downloads the build before it touches the Echo, except a
   donut found in its bootrom or kamakiri's fastboot, which gets TWRP first.
 - `stock` takes every OTA ftvdb lists for the device, so an Echo can go back to
   whatever it ran before. A build is **verified** on a device once it has been
   restored to and an `unlock` has run from it on that device, in a run these
   docs or the changelog record. `stock` asks before it restores a
   build that is not, because its LK, its fastbrick or its images have not run
-  on hardware, and `--force` answers for it. Verified: every biscuit, radar
-  and donut build. 42 of biscuit's were verified on 2026-11-06 and its 8888 on
-  2026-11-26, 14 of radar's on
+  on hardware, and `--force` answers for it. 42 of biscuit's were
+  verified on 2026-11-06, its 8888 on 2026-11-26 and its 8897 on 2027-01-01,
+  14 of radar's on
   2026-11-07 and its 8888 on 2026-12-02, and 25 of donut's on 2026-11-07 and
   11-08, and its 8888, 2582 and 2966 on 2026-12-02, each in one run of
   `stock BUILD` then `unlock`, which
@@ -2584,8 +2584,7 @@ locked fastboot gets the fastbrick, and in any TWRP the restore runs.
   alias for `--force`, and 2.0 removed it.
 - Each device has its own builds. biscuit's and radar's OTAs share build
   numbers but not firmware, so the run picks the build only after it knows
-  the device. radar has 22, and 8888, Fire OS 6575.1, is what both of its
-  targets install when no build is named.
+  the device.
 - Before it writes anything, the restore checks that the OTA's
   `ro.product.device`, without `_puffin`, names the device. A wrong entry in
   the build table would otherwise write one device's bootloaders on another.
@@ -3511,12 +3510,13 @@ was tried, and the preloader refuses it.
   payload can write a preloader back, and an eMMC that payload cannot reach
   keeps the Echo in its bootrom.
 
-#### Fire OS 6 8888, its target
+#### Its target build
 
-- biscuit's target is 8888, the newest build Amazon offers it; it was 8349
-  until then. So a rooted 8349 biscuit now counts as older and gets 8888 over
-  its data, as 8149 got 8349. biscuit 8888's LK and TEE are 8349's, so the
-  chain the unlock writes does not change. Before the change, `boot-root.zip`
+- biscuit's target is the newest build Amazon offers it: 8897 since
+  2027-01-01, 8888 since 2026-12-06 and 8349 before. With
+  `--no-factory-reset`, a rooted biscuit on an older build gets the target over
+  its data. 8349, 8888 and 8897 share one LK and one TEE, so the chain the
+  unlock writes does not change. Before the change to 8888, `boot-root.zip`
   had rooted 8888 in place on a biscuit on 2026-11-26, and the run's update
   block and adb lock read back on it. radar took 8888 as its target after its
   own upgrade was measured, and donut after its own.
@@ -3533,11 +3533,19 @@ was tried, and the preloader refuses it.
 - `--factory-reset` was measured the same day on a rooted 8888 biscuit: 5 steps
   in 3 min 16 s, then rooted 8888 with an empty `map.db`, no saved Wi-Fi and
   adb locked.
-- The Fire OS 5 move now ends on 8888, where the measurements in its section
-  ended on 8349. Measured on 2026-12-06 on one biscuit from its Fire OS 5
+- The Fire OS 5 move ends on the target, where the measurements in its section
+  ended on 8349. Its end on 8897 has run only in the simulator. Its end on 8888
+  was measured on 2026-12-06 on one biscuit from its Fire OS 5
   backup, with `unlock --force`: 4315 moved the setup in 35 s and reached Alexa
   in 130 s, the run added `SHA256WithRSA:1.0`, and 8888 started registered, on
   its saved Wi-Fi, and reached Alexa's cloud. The whole run took 7 min 57 s.
+- 8897 ran on 2027-01-01 on one registered biscuit, from Linux. `stock 8897`
+  took 16 steps and 3 min 25 s, and its fastboot then read `unlock_status`
+  `false`. `unlock --no-factory-reset` rooted it in place in 5 steps, 1 min
+  22 s. With the biscuit's 8888 backup restored, `unlock --to 8897
+  --no-factory-reset` installed 8897 over rooted 8888 in 6 steps, 4 min 43 s.
+  It kept its registration, its saved Wi-Fi and a file in `/data`, and came
+  back on its network.
 
 #### What is measured on a Dot
 
@@ -4548,7 +4556,7 @@ setup erased unless the Spot is already rooted on its build or the run has
 
 #### Its stock restore
 
-- The target restores any of the 11 builds ftvdb lists, 5.5.6.9-9181 when
+- The target restores any build ftvdb lists, 5.5.6.9-9181 when
   none is named, which is the build the unlock pins. `firebreak stock` keys
   each by its Fire OS version, and a second build of one version by its
   `ro.build.lab126.build` as well, as biscuit's 5.5.0.3-1973 is keyed. So
@@ -4787,8 +4795,8 @@ the Spot's restore, below.
 
 #### Its stock restore
 
-- The target restores 18 of the 19 builds ftvdb lists, 5411 to 8892, and 8892,
-  the build the unlock pins, when none is named. 8848 is left out: its LK is
+- The target restores every build ftvdb lists but 8848, and 8892, the build
+  the unlock pins, when none is named. 8848 is left out because its LK is
   `fbacd25-20260415_111709`, which amonet-cronos refuses, so a Show restored
   to it could not be unlocked again. cronos sets `full_restore` to false, so
   `stock` runs the Spot's restore: boot0 is never cleared, every other write

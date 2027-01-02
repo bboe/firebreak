@@ -2,6 +2,26 @@
 
 This project adheres to [Semantic Versioning](https://semver.org).
 
+## Unreleased
+
+### Added
+
+- `stock 8897` writes Fire OS 6575.1 build 8897, the newest, to the Echo Dot
+  (2nd and 3rd Generation), the Echo (2nd Generation), the Echo Input and the
+  Echo Show 5 (2nd Generation). `unlock --to 8897` takes it on each but the
+  Echo Show 5, whose unlock installs 8892 alone. It is verified on the Echo Dot
+  (2nd Generation). On the others it has not run on hardware, so both ask
+  first.
+- `unlock --no-factory-reset` roots an Echo already on 8897 in place and keeps
+  its setup. It stopped there before, and still does on the Echo Show 5.
+
+### Changed
+
+- 8897 is the default on the Echo Dot (2nd Generation), where 8888 was. `stock`
+  and `unlock` install it when no build is named. An older root gets it over
+  its data with `unlock --no-factory-reset`, which replaces `/system` and asks
+  first.
+
 ## 2.0.1 - 2026-12-28
 
 ### Fixed

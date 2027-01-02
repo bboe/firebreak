@@ -43,14 +43,14 @@ python3 simulator/trace.py --commands OUT.jsonl  # with the payload commands per
   of a plain `pytest` or `tox`, because each starts Docker and the whole set
   took 18 minutes on a Mac. Each test is marked with its device, so `-m` picks
   one device's. The route tests cover one route each: `unlock` on each device
-  from its simulated stock, 8349, which it replaces with the default 8888,
+  from its simulated stock, 8349, which it replaces with the default,
   `unlock` on a biscuit from 8146 and a radar from 6436, which fastbricks on the
   2022 LK and then installs the default, the Fire OS 5 move with
   `--no-factory-reset`, `--factory-reset`, a donut's
-  `--no-factory-reset`, which installs 8888 over 8349's data, `stock` on a
-  biscuit and a donut, a
+  `--no-factory-reset`, which installs the default over 8349's data, `stock` on
+  a biscuit and a donut, a
   radar backup and its restore, and on a biscuit made on 8146 a `stock` and then
-  an `unlock`, which must take 8888's fastbrick, and on a rook `unlock` from
+  an `unlock`, which must take the default's fastbrick, and on a rook `unlock` from
 stock fastboot, from 690917620, which writes 690918120's `/system`, with
 `--factory-reset` from TWRP, a backup and its `restore --only-userdata`, which
 must not write boot0, and a `stock` from TWRP, which must write boot0's
@@ -58,7 +58,7 @@ second pair before its first and never clear it, then an `unlock` from it,
 and on a cronos `unlock` from stock fastboot, with `--factory-reset` from
 TWRP, a backup and its `restore --only-userdata`, and a `stock` from TWRP,
 checked as the rook's, then an `unlock` from it, on a cupcake `unlock` from
-stock 8338, which installs 8888, and a `stock` from TWRP, and on a sapphire
+stock 8338, which installs the default, and a `stock` from TWRP, and on a sapphire
 `unlock` from stock 5411, which erases it and installs that build again, the
 only one, and a `stock` from TWRP. Each run that erases passes `--force`. The
 entry tests cover the entry
@@ -133,7 +133,7 @@ entry tests cover the entry
   so another case, a link, a trailing slash or a relative path does not get
   past it. It also refuses when `HOME` is not set, and when the `firebreak`
   folder is a link. firebreak would otherwise write the real cache.
-- A new Dot holds Fire OS 6 8349, older than firebreak's default 8888, with the
+- A new Dot holds Fire OS 6 8349, older than firebreak's default, with the
   LK that build ships: `2c3569d-20260617` on a biscuit and a radar, which takes
   `fastbrick-20260617.img`. `STOCK=8146` on a biscuit and `STOCK=6436` on a
   radar start it on an older build instead, with the `63cb91b-20221007` LK,
